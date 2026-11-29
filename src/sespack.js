@@ -16,7 +16,8 @@ async function sesManifest() {
   if (sesPacks) return sesPacks;
   try { const r = await fetch(sesUrl("packs.json"), { cache: "no-cache" }); if (r.ok) sesPacks = await r.json(); } catch (e) {}
   if (!sesPacks) { try { const c = await caches.open(SES_CACHE); const r = await c.match(sesUrl("packs.json")); if (r) sesPacks = await r.json(); } catch (e) {} }
-  return sesPacks || [];
+  if (!sesPacks) sesPacks = []; // liste alınamadı (sunucu yok/çevrimdışı): boş say, yeniden yükleme döngüsüne girme
+  return sesPacks;
 }
 async function sesLoad(id) { // kurulu paketin dizinini bellekte tut
   const p = (S.set.ses || {})[id]; if (!p) return false;
@@ -68,6 +69,7 @@ function sesBox() {
   if (!SES_OK) return "";
   const inst = S.set.ses || {};
   if (!sesPacks) { sesManifest().then(() => sesRefresh()); return `<div class="set" id="sesSet"><h3>Ses paketleri</h3><p>Paket listesi yükleniyor…</p></div>`; }
+  if (!sesPacks.length && !Object.keys(inst).length) return `<div id="sesSet" hidden></div>`; // paket sunucusu henüz yok: bölümü gösterme
   const rows = sesPacks.map(p => {
     const on = !!inst[p.id], busy = sesBusy && sesBusy.id === p.id, old = on && inst[p.id].ver !== p.ver;
     return `<div class="sesrow"><div><b>${esc(p.title)}</b><span>${esc(p.desc || "")} · ${sesMB(p.size || 0)}</span>${busy ? `<span class="mini wide"><i style="width:${Math.round(100 * sesBusy.done / sesBusy.total)}%"></i></span><span>%${Math.round(100 * sesBusy.done / sesBusy.total)} indirildi</span>` : ""}</div>
