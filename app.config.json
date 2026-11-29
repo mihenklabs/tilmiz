@@ -10,8 +10,8 @@
   "contactEmail": "mihenklabs@gmail.com",
   "fingerprints": [
     {
-      "name": "debug: yalnızca bu bilgisayardaki test anahtarı, Play yayınından önce sil",
-      "sha256": "1D:47:90:F9:7D:E9:DD:16:B7:64:5F:62:01:2B:80:6B:77:84:B2:D5:9B:EC:3A:76:D7:C1:E7:F0:56:37:D1:51"
+      "name": "play: Google Play uygulama imzalama anahtarı (Play Console → Uygulama imzalama); Play'den kurulan uygulama bununla imzalı",
+      "sha256": "67:8E:99:76:3B:3C:CB:15:2B:5B:02:A8:9F:ED:E2:2E:67:95:31:82:3E:42:19:A4:2E:F1:AE:5E:B1:3B:D5:53"
     },
     {
       "name": "upload: D:/tilmiz-imza/tilmiz-upload.keystore (tilmiz)",
