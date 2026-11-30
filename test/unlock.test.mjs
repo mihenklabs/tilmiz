@@ -20,7 +20,7 @@ test("metin hazırlığı: sözlükte karşılığı olan kelimelerin %80'i öğ
   const b = openApp({ state: { ...learnedState(all), welcomed: true } });
   r = JSON.parse(b.ev(`JSON.stringify(textReady(TX[${k0}]))`));
   assert.equal(r.ready, true);
-  b.ev(`pv = { mode: "texts" }; location.hash = "#pratik"; route();`);
+  b.ev(`pvNext = { mode: "texts" }; location.hash = "#" + tabOf(pvNext); route();`);
   assert.match(b.text(), /Okumaya hazır/);
   assert.match(b.text(), /metin okumaya hazır/);
   b.close();
@@ -28,7 +28,7 @@ test("metin hazırlığı: sözlükte karşılığı olan kelimelerin %80'i öğ
 
 test("metin sayfası: eksik kelimeler Çalış'ta öne alınır", () => {
   const a = openApp({ state: { v: 1, welcomed: true } });
-  a.ev(`pv = { mode: "text", k: ${k0}, hide: false }; location.hash = "#pratik"; route();`);
+  a.ev(`pvNext = { mode: "text", k: ${k0}, hide: false }; location.hash = "#pratik"; route();`);
   assert.match(a.text(), /Okumaya hazırlık: %0/);
   a.click("#txPrio");
   const prio = JSON.parse(a.ev("JSON.stringify(S.prio)"));
@@ -56,11 +56,11 @@ test("ana ekranda 'yeni açıldı' kartı; 'Sonra' bir daha göstermez, 'Metni a
 
 test("dil bilgisi: kelime yokken alıştırma 'daha fazla kelime' der, yeterince kelimeyle 'Hazır' görünür", () => {
   const a = openApp({ state: { v: 1, welcomed: true } });
-  a.ev(`pv = { mode: "lessons" }; location.hash = "#pratik"; route();`);
+  a.ev(`pvNext = { mode: "lessons" }; location.hash = "#" + tabOf(pvNext); route();`);
   assert.match(a.text(), /Alıştırma için daha fazla kelime öğren/);
   a.close();
   const b = openApp({ state: { ...learnedState(ORDER.slice(0, 800)), welcomed: true } });
-  b.ev(`pv = { mode: "lessons" }; location.hash = "#pratik"; route();`);
+  b.ev(`pvNext = { mode: "lessons" }; location.hash = "#" + tabOf(pvNext); route();`);
   assert.match(b.text(), /Hazır/);
   assert.deepEqual(b.errors, []);
   b.close();
@@ -68,7 +68,7 @@ test("dil bilgisi: kelime yokken alıştırma 'daha fazla kelime' der, yeterince
 
 test("pratik merkezi hazırlık sayıları hızlı hesaplanır", () => {
   const a = openApp({ state: { ...learnedState(ORDER.slice(0, 800)), welcomed: true } });
-  const ms = a.ev(`(() => { const t = performance.now(); pv = { mode: "hub" }; location.hash = "#pratik"; route(); return performance.now() - t; })()`);
+  const ms = a.ev(`(() => { const t = performance.now(); pvNext = { mode: "hub" }; location.hash = "#" + tabOf(pvNext); route(); return performance.now() - t; })()`);
   assert.ok(ms < 800, "pratik merkezi " + Math.round(ms) + " ms");
   assert.match(a.text(), /yeni ders hazır|metin okumaya hazır/);
   a.close();

@@ -22,7 +22,7 @@ test("telaffuz çiftlerindeki bütün kelimeler sözlükte var ve gizli değil",
 
 test("telaffuz listesi, ders sayfası ve 'duyduğunu seç' alıştırması hatasız çalışır; tanıma yoksa mikrofon yok", () => {
   const a = openApp({ state: { v: 1, welcomed: true } });
-  a.ev(`pv = { mode: "hub" }; location.hash = "#pratik"; route();`);
+  a.ev(`pvNext = { mode: "hub" }; location.hash = "#dersler"; route();`);
   a.click("#goPron");
   assert.match(a.text(), /ق · ك/);
   a.click('[data-pk="2"]');
@@ -42,7 +42,7 @@ test("cihaz içi tanıma varsa: söylenen kelime doğru ya da çiftin ötekisi o
   const a = openApp({ state: { v: 1, welcomed: true }, beforeParse: withSR("available") });
   await tick();
   assert.equal(a.ev("srState"), "available");
-  a.ev(`pv = { mode: "pronx", k: 2 }; location.hash = "#pratik"; route();`); await tick();
+  a.ev(`pvNext = { mode: "pronx", k: 2 }; location.hash = "#" + tabOf(pvNext); route();`); await tick();
   const btn = a.$('[data-sr="قَلْب"]'); assert.ok(btn, "mikrofon düğmesi yok");
   a.window.__say = "قلب"; a.click(btn); await tick(); await tick();
   assert.match(a.$("#srOut").textContent, /Doğru anlaşıldı/);
@@ -58,7 +58,7 @@ test("cihaz içi tanıma varsa: söylenen kelime doğru ya da çiftin ötekisi o
 test("dil paketi indirilebilir durumdaysa indirme düğmesi gösterilir", async () => {
   const a = openApp({ state: { v: 1, welcomed: true }, beforeParse: withSR("downloadable") });
   await tick();
-  a.ev(`pv = { mode: "pronx", k: 0 }; location.hash = "#pratik"; route();`); await tick();
+  a.ev(`pvNext = { mode: "pronx", k: 0 }; location.hash = "#" + tabOf(pvNext); route();`); await tick();
   assert.ok(a.$("#srIns"));
   a.click("#srIns"); await tick(); await tick();
   assert.equal(a.ev("srState"), "available");

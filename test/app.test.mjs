@@ -22,10 +22,13 @@ test("boş durumla açılış ve hoş geldin ekranı", () => {
 
 test("bütün sekmeler hatasız açılır", () => {
   const a = openApp({ state: learnedState(LEARNED) });
-  for (const [tab, re] of [["pratik", /Pratik/], ["gelisim", /./], ["kelimelerim", /./], ["ayarlar", /Yedekle/], ["calis", /iyi biliyorum/]]) {
+  // 4 sekme; Kelimelerim Gelişim'in alt sekmesi, Ayarlar üstteki ⚙ düğmesinden açılır (alt menüde yok)
+  assert.equal(a.document.querySelectorAll("nav.tabs a").length, 4);
+  for (const [tab, re, nav] of [["dersler", /Dersler/, "dersler"], ["pratik", /Pratik/, "pratik"], ["gelisim", /Özet/, "gelisim"], ["kelimelerim", /Kelimelerim/, "gelisim"], ["ayarlar", /Yedekle/, null], ["calis", /iyi biliyorum/, "calis"]]) {
     a.go(tab);
     assert.match(a.text(), re, tab);
-    assert.equal(a.$(`nav a[data-v="${tab}"]`).getAttribute("aria-current"), "page");
+    const cur = a.$('nav a[aria-current="page"]');
+    assert.equal(cur ? cur.dataset.v : null, nav, tab);
   }
   noErrors(a); a.close();
 });
@@ -108,14 +111,17 @@ function playQuiz(a, steps = 40) {
 }
 
 test("pratik merkezi: her alıştırma açılır ve birkaç soru çözülür", () => {
-  const a = openApp({ state: learnedState(LEARNED), hash: "pratik" });
-  const hubs = ["#goLes", "#goAlf", "#goDlg", "#goTx", "#goSent", "#goTri", "#goConj", "#goVerbs", "#goSpell", "#goRoots"];
-  for (const h of hubs) {
-    a.ev(`pv = { mode: "hub" }; gq = null; practice();`);
+  const a = openApp({ state: learnedState(LEARNED), hash: "dersler" });
+  const run = (hubs, mode) => { for (const h of hubs) {
+    a.ev(`pv = { mode: "${mode}" }; gq = null; practice();`);
     a.click(h);
     assert.ok(a.text().length > 20, h + " boş");
     playQuiz(a, 12);
-  }
+  } };
+  run(["#goLes", "#goAlf", "#goPron", "#goFiil"], "hub");
+  run(["#goConj", "#goVerbs"], "fiil");
+  a.go("pratik");
+  run(["#goDlg", "#goTx", "#goSent", "#goTri", "#goSpell", "#goRoots"], "hub");
   noErrors(a); a.close();
 });
 

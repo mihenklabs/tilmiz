@@ -261,7 +261,7 @@ nav.tabs a[aria-current="page"]{color:var(--tile)}
 .det .exs div{grid-column:1/-1;color:var(--muted);font-size:.88rem}
 .det .ex .src{font-size:.72rem;color:var(--muted);text-align:right}
 .saybtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--soft);font-size:.9rem;padding:0}
-.seg button{min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.seg button{min-width:0;overflow-wrap:anywhere;hyphens:auto;font-size:min(.88rem,3.3vw)}
 @media (max-width:380px){.seg button{font-size:.76rem;padding:8px 2px}.seg button b{font-size:1rem}}
 /* sesli pratik */
 .vcard{min-height:0;padding:18px 16px;text-align:center;margin-top:12px}
@@ -305,3 +305,16 @@ nav.tabs a[aria-current="page"]{color:var(--tile)}
 .sesrow{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
 .sesrow>div{display:flex;flex-direction:column;flex:1}
 .sesrow span{color:var(--muted);font-size:.85rem}
+/* Sekme düzeni denemesi: üst düğmeler (🔍 ⚙), Gelişim alt sekmeleri, sıradaki ders kartı */
+h2:has(.hdi){display:flex;align-items:center;gap:8px}
+.hdi{margin-left:auto;display:inline-flex;gap:2px;flex:none}
+.top .hdi{margin-left:8px}
+.top:has(.hdi) .streak{margin-left:auto}
+.ib{border:none;background:none;font-size:1.15rem;width:40px;height:40px;border-radius:12px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
+.ib:active{background:var(--soft)}
+.gtabs{margin-top:8px}
+.nextc{background:var(--tile);color:var(--tile-ink);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.nextc span{font-size:.8rem;opacity:.85}
+.nextc b{display:block;font-size:1.15rem;margin:2px 0}
+.nextc p{margin:0 0 10px;font-size:.9rem;opacity:.9}
+.nextc .btn{background:var(--surface);color:var(--ink);border-color:transparent;flex:none;padding:10px 18px}
