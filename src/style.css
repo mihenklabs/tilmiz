@@ -318,3 +318,51 @@ h2:has(.hdi){display:flex;align-items:center;gap:8px}
 .nextc b{display:block;font-size:1.15rem;margin:2px 0}
 .nextc p{margin:0 0 10px;font-size:.9rem;opacity:.9}
 .nextc .btn{background:var(--surface);color:var(--ink);border-color:transparent;flex:none;padding:10px 18px}
+/* Bugünün planı (Çalış): hep açık, maddeler dokunulabilir */
+.plan .ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.95rem;margin:4px 0 6px}.plan .ph span{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.plan li{padding:0}
+.pli{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:none;border-radius:10px;padding:9px 6px;font-size:.92rem;color:var(--ink);min-height:44px}
+.pli span{color:var(--muted);width:1.2em;flex:none}.pli i{margin-left:auto;font-style:normal;color:var(--muted);font-size:1.2rem}
+.pli.ok{color:var(--tile)}.pli.ok span{color:var(--tile)}.pli:active{background:var(--soft)}
+.plan .row{margin-top:6px}
+/* Yıldızlar */
+.stars{display:inline-flex;gap:1px;vertical-align:-2px;margin-left:6px}
+.st{width:14px;height:14px;fill:var(--line)}.st.on{fill:var(--saffron)}
+.stseg button{display:flex;flex-direction:column;align-items:center;gap:2px}.stseg .stars{margin:0}.stseg .st{width:13px;height:13px}
+.dict .en,.list .en{color:var(--muted);font-size:.8rem}
+/* Gelişim */
+.und{margin:4px 0 8px;padding-left:20px;font-size:.88rem}.und li{margin:3px 0}
+.ptline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:.88rem;color:var(--muted);padding:10px 4px 4px;border-top:1px solid var(--line);margin-top:4px}
+.mosaic{width:100%;max-width:360px;display:block;margin:8px auto 4px}
+.mosaic path{stroke:var(--surface);stroke-width:.6}
+.mosaic .m0{fill:var(--soft)}.mosaic .m1{fill:var(--saffron)}.mosaic .m2{fill:var(--tile)}.mosaic .m3{fill:var(--lapis)}.mosaic .m4{fill:color-mix(in srgb,var(--tile) 55%,var(--saffron))}
+.themes{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.th{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 10px;font-size:.85rem;color:var(--ink);min-height:36px}
+.th i{width:14px;height:14px;border-radius:50%;background:var(--c)}.th small{color:var(--muted)}
+.th[aria-pressed="true"]{border-color:var(--tile);box-shadow:0 0 0 2px color-mix(in srgb,var(--tile) 35%,transparent)}.th:disabled{opacity:.55}
+.th-firuze{--c:#1F7F74}.th-zumrut{--c:#1E7A3C}.th-lacivert{--c:#2952A3}.th-bordo{--c:#9E2B3F}.th-mor{--c:#6A3FA0}.th-kehribar{--c:#A35F0E}.th-altin{--c:#B08A2E}
+.nextb{margin:4px 0 8px;padding-left:18px;font-size:.86rem;color:var(--muted)}.nextb b{color:var(--ink)}
+.allb summary{cursor:pointer;font-size:.9rem;color:var(--tile);padding:6px 0}
+.bcat{margin:8px 0}.bcat>span{color:var(--muted);font-size:.8rem}
+.bchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.bchip{font-size:.75rem;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}.bchip.on{background:color-mix(in srgb,var(--saffron) 22%,var(--surface));color:var(--ink)}
+/* Çeviri */
+.trtab{width:100%;border-collapse:collapse;font-size:.9rem;margin:6px 0;table-layout:fixed}
+.trtab th{text-align:left;color:var(--muted);font-weight:500;font-size:.8rem;padding:4px}
+.trtab td{padding:8px 4px;border-top:1px solid var(--line);overflow-wrap:anywhere;vertical-align:top}
+.trtab .ar{font-size:1.2rem}
+/* Ödül temaları (rozetle açılır): vurgu renkleri */
+:root[data-acc="zumrut"]{--tile:#1E7A3C;--lapis:#1B4D33}
+:root[data-acc="lacivert"]{--tile:#2952A3;--lapis:#182C5C}
+:root[data-acc="bordo"]{--tile:#9E2B3F;--lapis:#4A1724}
+:root[data-acc="mor"]{--tile:#6A3FA0;--lapis:#33204F}
+:root[data-acc="kehribar"]{--tile:#A35F0E;--lapis:#4A2E0C}
+:root[data-acc="altin"]{--tile:#8C6B1F;--lapis:#121826;--saffron:#B8902F}
+@media (prefers-color-scheme: dark){
+  :root[data-acc="zumrut"]:not([data-theme="light"]){--tile:#4CC27A;--lapis:#163F2A}
+  :root[data-acc="lacivert"]:not([data-theme="light"]){--tile:#6E9BF0;--lapis:#14244B}
+  :root[data-acc="bordo"]:not([data-theme="light"]){--tile:#E0697D;--lapis:#3A121D}
+  :root[data-acc="mor"]:not([data-theme="light"]){--tile:#A98AE0;--lapis:#281A3F}
+  :root[data-acc="kehribar"]:not([data-theme="light"]){--tile:#E8A54A;--lapis:#3A240A}
+  :root[data-acc="altin"]:not([data-theme="light"]){--tile:#E3C26A;--lapis:#0B0F18}
+}

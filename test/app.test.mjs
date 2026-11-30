@@ -24,7 +24,7 @@ test("bütün sekmeler hatasız açılır", () => {
   const a = openApp({ state: learnedState(LEARNED) });
   // 4 sekme; Kelimelerim Gelişim'in alt sekmesi, Ayarlar üstteki ⚙ düğmesinden açılır (alt menüde yok)
   assert.equal(a.document.querySelectorAll("nav.tabs a").length, 4);
-  for (const [tab, re, nav] of [["dersler", /Dersler/, "dersler"], ["pratik", /Pratik/, "pratik"], ["gelisim", /Özet/, "gelisim"], ["kelimelerim", /Kelimelerim/, "gelisim"], ["ayarlar", /Yedekle/, null], ["calis", /iyi biliyorum/, "calis"]]) {
+  for (const [tab, re, nav] of [["dersler", /Dersler/, "dersler"], ["pratik", /Pratik/, "pratik"], ["gelisim", /Özet/, "gelisim"], ["kelimelerim", /Kelimelerim/, "gelisim"], ["ayarlar", /Yedekle/, null], ["calis", /Bugünün planı/, "calis"]]) {
     a.go(tab);
     assert.match(a.text(), re, tab);
     const cur = a.$('nav a[aria-current="page"]');
@@ -50,18 +50,22 @@ test("yeni kelime → soru → doğru cevap → kutu yükselir ve kaydedilir", (
   noErrors(a); a.close();
 });
 
-test("yanlış cevap kutuyu 1'e düşürür; aralıklar doğru", () => {
+test("yanlış cevap bir yıldız düşürür, 10 dk sonra yeniden sorar; aralıklar doğru", () => {
   const a = openApp({ state: learnedState([ORDER[0]], 4) });
   const id = ORDER[0];
   a.ev(`S.p[${id}][1] = 0; cur = null; render();`);
   assert.equal(a.ev("cur.type"), "q");
   const wrong = a.ev(`cur.opts.find(j => j !== ${id})`);
   a.click(`.opts [data-o="${wrong}"]`);
+  // kutu 4 (1 yıldız) → kutu 1, 10 dk sonra yeniden
   assert.equal(a.ev(`S.p[${id}][0]`), 1);
   assert.equal(a.ev(`S.p[${id}][3]`), 1);
-  // kutu 1 → 1 dk sonra
-  assert.equal(a.ev(`S.p[${id}][1] - nowMin()`), 1);
-  assert.deepEqual(JSON.parse(a.ev("JSON.stringify(INT)")), [0, 1, 10, 1440, 4320, 10080, 23040, 50400, 129600]);
+  assert.equal(a.ev(`S.p[${id}][1] - nowMin()`), 10);
+  assert.deepEqual(JSON.parse(a.ev("JSON.stringify(INT)")), [0, 1, 10, 1440, 4320, 10080, 23040, 43200, 86400]);
+  // 3 yıldızlı kelime (kutu 7) yanlışta 2 yıldıza (kutu 5) iner
+  a.ev(`S.p[${id}] = [7, 0, 3, 0]; grade(${id}, false);`);
+  assert.equal(a.ev(`S.p[${id}][0]`), 5);
+  assert.equal(a.ev(`STAR(S.p[${id}][0])`), 2);
   noErrors(a); a.close();
 });
 

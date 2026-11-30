@@ -58,8 +58,8 @@ test("gizli kelimeler sözlükte yok", () => {
 });
 
 test("sözlük ekranı: ara, kartı aç, öğrenmeye ekle", () => {
-  a.ev(`listTab = "dict"; dictQ = ""; location.hash = "#kelimelerim"; route();`);
-  assert.match(a.text(), /Sözlük/);
+  a.ev(`trQ = dictQ = ""; location.hash = "#ceviri"; route();`);
+  assert.match(a.text(), /Çeviri/);
   const q = a.$("#dq");
   q.value = "kitap"; q.dispatchEvent(new a.window.Event("input"));
   const first = a.$(".list details");

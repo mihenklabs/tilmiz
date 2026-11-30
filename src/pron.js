@@ -90,4 +90,4 @@ async function dictVoice() {
   try { const alts = await srListen(); if (alts[0]) { q.value = alts[0]; q.dispatchEvent(new Event("input")); } else toast("Anlaşılamadı; tekrar dene."); }
   catch (e) { toast(e === "not-allowed" ? "Mikrofon izni verilmedi." : "Konuşma tanınamadı."); }
 }
-srCheck().then(() => { if (srState !== "unavailable" && typeof view !== "undefined" && (view === "pratik" || view === "dersler" || view === "kelimelerim")) render(); });
+srCheck().then(() => { if (srState !== "unavailable" && typeof view !== "undefined" && (view === "pratik" || view === "dersler" || view === "kelimelerim" || view === "ceviri")) render(); });

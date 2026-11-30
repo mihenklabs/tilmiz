@@ -32,7 +32,7 @@ test("telaffuz listesi, ders sayfası ve 'duyduğunu seç' alıştırması hatas
   for (let n = 0; n < 8; n++) { const k = a.ev("gq.q.opts.findIndex(o => o.ok)"); a.click(`.opts button[data-o="${k}"]`); const nx = a.$("#next") || a.$("#gnext"); if (nx) a.click(nx); }
   assert.match(a.text(), /\/8 doğru/);
   assert.ok(a.ev("S.pr && S.pr.q !== undefined"));
-  a.ev(`location.hash = "#kelimelerim"; listTab = "dict"; route();`);
+  a.ev(`location.hash = "#ceviri"; route();`);
   assert.equal(a.$("#dqMic"), null);
   assert.deepEqual(a.errors, []);
   a.close();
@@ -48,7 +48,7 @@ test("cihaz içi tanıma varsa: söylenen kelime doğru ya da çiftin ötekisi o
   assert.match(a.$("#srOut").textContent, /Doğru anlaşıldı/);
   a.window.__say = "كلب"; a.click(a.$('[data-sr="قَلْب"]')); await tick(); await tick();
   assert.match(a.$("#srOut").textContent, /öteki kelimesi/);
-  a.ev(`location.hash = "#kelimelerim"; listTab = "dict"; route();`); await tick();
+  a.ev(`location.hash = "#ceviri"; route();`); await tick();
   a.window.__say = "كتاب"; a.click("#dqMic"); await tick(); await tick();
   assert.equal(a.ev("dictQ"), "كتاب");
   assert.deepEqual(a.errors, []);

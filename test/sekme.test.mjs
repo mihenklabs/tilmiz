@@ -1,0 +1,72 @@
+// Sekme düzeni, plan, rozetler, temalar, yıldız kademeleri, çeviri ve sıfırlama
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openApp, learnedState } from "./helpers.mjs";
+
+test("en az 100 rozet; kimlikler benzersiz; eski rozet kimlikleri duruyor", () => {
+  const a = openApp({ state: { v: 1, welcomed: true } });
+  const ids = JSON.parse(a.ev("JSON.stringify(BADGES.map(b => b[0]))"));
+  assert.ok(ids.length >= 100, "rozet sayısı " + ids.length);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const old of ["ilk", "k10", "k100", "k1000", "s3", "s7", "s30", "elif", "d1", "gA2", "gB2", "gC2", "oku", "soh", "xp1k", "xp10k", "destek"]) assert.ok(ids.includes(old), old);
+  a.close();
+});
+
+test("Çalış: plan hep açık, kelime sayıları yok; Hızlı başla ve madde düğmeleri çalışır", () => {
+  const a = openApp({ state: { v: 1, welcomed: true } });
+  assert.match(a.text(), /Bugünün planı/);
+  assert.doesNotMatch(a.text(), /iyi biliyorum|Bu hafta/);
+  a.click("#quick"); a.click('[data-pi="2"]');
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("Gelişim: bölümler, takvim rozetlerden önce, mozaik ve temalar; beceri oranları yok", () => {
+  const a = openApp({ state: { v: 1, welcomed: true }, hash: "gelisim" });
+  const t = a.text();
+  assert.match(t, /Bölümler/); assert.match(t, /Rozetler/); assert.ok(a.$(".mosaic"));
+  assert.doesNotMatch(t, /Becerilere göre|İyi bildiğin kelimeler|Bugünün planı/);
+  assert.ok(t.indexOf("Çalışma takvimi") < t.indexOf("🏅 Rozetler"));
+  // kilitli tema seçilemez, açık tema seçilir
+  assert.ok(a.$('[data-acc="altin"]').disabled);
+  a.click('[data-acc="firuze"]');
+  assert.equal(a.document.documentElement.dataset.acc, "firuze");
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("Kelimelerim: dört yıldız sekmesi, sözlük sekmesi yok", () => {
+  const a = openApp({ state: learnedState([1, 2, 3]), hash: "kelimelerim" });
+  assert.equal(a.$$(".stseg button").length, 4);
+  assert.equal(a.$('[data-t="dict"]'), null);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("çeviri: kelime ve cümle, üç dil", () => {
+  const a = openApp({ state: { v: 1, welcomed: true }, hash: "ceviri" });
+  const q = a.$("#dq");
+  q.value = "kitap"; q.dispatchEvent(new a.window.Event("input"));
+  assert.ok(a.$(".list details"), "kelime sonucu yok");
+  const q2 = a.$("#dq");
+  q2.value = "büyük kitap"; q2.dispatchEvent(new a.window.Event("input"));
+  assert.ok(a.$(".trtab"), "cümle tablosu yok");
+  assert.match(a.text(), /Türkçe algılandı/);
+  assert.equal(a.$$(".trtab tbody tr").length, 2);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("ayarlar: ilerlemeyi sıfırla (onaylı), ayarlar kalır; seviye sınavı ayarlardan açılır", () => {
+  const a = openApp({ state: { ...learnedState([1, 2, 3]), set: { daily: 15 } }, hash: "ayarlar" });
+  let asks = 0; a.window.confirm = () => (++asks === 1);
+  a.click("#setReset");
+  assert.equal(a.ev("Object.keys(S.p).length"), 0);
+  assert.equal(a.ev("S.set.daily"), 15);
+  a.go("ayarlar"); a.click("#setTest");
+  assert.match(a.text(), /Seviye tespit sınavı/);
+  a.click("#ptBack");
+  assert.match(a.text(), /Seviye ve ilerleme/);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
