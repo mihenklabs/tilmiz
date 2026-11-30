@@ -103,3 +103,11 @@ test("soru ve öneri: form adresi yoksa e-posta bağlantısı; açılır pencere
   assert.deepEqual(a.errors, []);
   a.close();
 });
+
+test("service worker güncellenince paket önbelleklerini (ses, çeviri) silmez; çeviri motoru ön yüklenmez", async () => {
+  const fs = await import("node:fs");
+  const sw = fs.readFileSync(new URL("../dist/site/sw.js", import.meta.url), "utf8");
+  assert.match(sw, /k\.startsWith\("elifba-"\) && k !== CACHE/);
+  assert.doesNotMatch(sw.match(/const CORE = (.*);/)[1], /ceviri\//);
+  assert.ok(fs.existsSync(new URL("../dist/site/ceviri/worker/bergamot-translator-worker.wasm", import.meta.url)));
+});

@@ -2,12 +2,17 @@
 const CACHE = "elifba-__VERSION__";
 const CORE = __CORE__;
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// Etkinleşince yalnızca uygulamanın eski sürüm önbellekleri (elifba-*) silinir; paket önbellekleri (tilmiz-ses, tilmiz-ceviri) korunur
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("elifba-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // Çeviri motoru (ceviri/) ve paket depoları (tilmiz-ceviri, tilmiz-ses) kendi önbelleklerinde durur:
+  // varsa oradan ver, yoksa ağdan al; büyük dosyaları uygulama önbelleğine kopyalama.
+  const scope = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(scope) || url.pathname.startsWith(scope + "ceviri/")) { e.respondWith(caches.match(req, { ignoreSearch: true }).then(h => h || fetch(req))); return; }
   // Adı içerik özetini taşıyan dosyalar (app.*.js, data/*.json, fonts) değişmez: önce önbellek.
   // index.html ve diğerleri: önbellekten hemen ver, arka planda yenile.
   e.respondWith(caches.open(CACHE).then(async c => {

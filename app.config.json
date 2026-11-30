@@ -19,5 +19,6 @@
     }
   ],
   "playBilling": false,
-  "sesUrl": "https://mihenklabs.github.io/tilmiz-ses/"
+  "sesUrl": "https://mihenklabs.github.io/tilmiz-ses/",
+  "ceviriUrl": "https://mihenklabs.github.io/tilmiz-ceviri/"
 }

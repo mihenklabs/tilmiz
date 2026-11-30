@@ -468,11 +468,11 @@ function translateView() {
   app.innerHTML = `<h2>Çeviri</h2>
   <div class="trbar"><div class="pills small">${["auto", "ar", "tr", "en"].map(l => `<button data-src="${l}" aria-pressed="${trSrc === l}">${l === "auto" ? "Algıla" + (q && trSrc === "auto" ? ": " + LNAME[lang] : "") : LNAME[l]}</button>`).join("")}</div></div>
   <div class="trin"><textarea id="trq" rows="3" placeholder="${LNAME[lang]} metin yaz" aria-label="Çevrilecek metin" dir="auto" autocomplete="off" spellcheck="false">${esc(trQ)}</textarea>${q ? `<button class="ib" id="trClr" aria-label="Temizle">✕</button>` : ""}${typeof srState !== "undefined" && srState === "available" ? `<button class="ib" id="dqMic" aria-label="Sesle yaz">🎤</button>` : ""}</div>
-  ${q ? outs.map(l => `<div class="trout"><span>${LNAME[l]}</span><p${l === "ar" ? ' class="ar" lang="ar" dir="rtl"' : ""}>${esc(res(l))}</p>${l === "ar" && !res(l).includes("[") ? listenBtn(res(l)) : ""}</div>`).join("") : `<p class="note mut">Arapça, Türkçe ya da İngilizce yaz; diğer iki dile çevrilir. İnternetsiz çalışır.</p>`}
-  <div id="trFull"></div>
+  ${q ? outs.map(l => `<div class="trout" data-to="${l}"><span>${LNAME[l]}${!one && cevReady() ? " · çevriliyor…" : ""}</span><p${l === "ar" ? ' class="ar" lang="ar" dir="rtl"' : ""}>${esc(res(l))}</p>${l === "ar" && (cevReady() && !one || !res(l).includes("[")) ? listenBtn(res(l)) : ""}</div>`).join("") : `<p class="note mut">Arapça, Türkçe ya da İngilizce yaz; diğer iki dile çevrilir.</p>`}
+  ${cevBox()}
   ${one && ids[0] !== null ? `<div class="trw"><b>${W[ids[0]][0]}</b> <span>${esc(W[ids[0]][1])}</span><p>${esc(W[ids[0]][2])}</p><p class="mut">İng. ${esc(W[ids[0]][3])}</p><div class="acts">${S.p[ids[0]] ? lvl(S.p[ids[0]][0]) : `<button class="btn sm" data-trl="${ids[0]}">Öğrenmeye ekle</button>`}</div></div>` : ""}
   ${alts.length ? `<div class="sh"><b>Benzer kelimeler</b></div><div class="bchips">${alts.map(i => `<button class="bchip" data-tra="${i}"><span class="ar" lang="ar">${W[i][0]}</span> ${esc(firstM(i))}</button>`).join("")}</div>` : ""}
-  ${q && !one ? `<p class="note mut">Cümleler şimdilik kelime kelime çevrilir; [köşeli] kelimeler sözlükte bulunamadı.</p>` : ""}`;
+  ${q && !one && !cevReady() ? `<p class="note mut">Cümleler şimdilik kelime kelime çevrilir; [köşeli] kelimeler sözlükte bulunamadı.</p>` : ""}`;
   const ta = $("#trq");
   ta.oninput = () => { trQ = ta.value; const pos = ta.selectionStart; translateView(); const n = $("#trq"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
   app.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { trSrc = b.dataset.src; translateView(); });
@@ -480,21 +480,20 @@ function translateView() {
   const mic = $("#dqMic"); if (mic) mic.onclick = dictVoice;
   app.querySelectorAll("[data-tra]").forEach(b => b.onclick = () => { const i = +b.dataset.tra; trQ = lang === "ar" ? W[i][0] : lang === "tr" ? firstM(i) : trRender(i, "en"); translateView(); });
   const lb = app.querySelector("[data-trl]"); if (lb) lb.onclick = () => { const i = +lb.dataset.trl; S.prio = (S.prio || []).filter(x => x !== i); S.prio.unshift(i); save(); if (cur && cur.type === "intro") cur = null; toast("Eklendi: Çalış sekmesinde sıradaki yeni kelime bu olacak."); translateView(); };
-  if (q && !one) fullTranslate(q, lang);
+  cevBind();
+  if (q && !one) { clearTimeout(translateView.t); translateView.t = setTimeout(() => fullTranslate(q, lang, outs), 350); }
 }
-async function fullTranslate(q, lang) { // tarayıcının cihaz içi çevirisi (Chrome Translator API); yoksa sessizce atlanır
-  try {
-    if (!("Translator" in self)) return;
-    const out = [];
-    for (const tl of ["ar", "tr", "en"].filter(x => x !== lang)) {
-      const av = await Translator.availability({ sourceLanguage: lang, targetLanguage: tl });
-      if (av !== "available") continue;
+async function fullTranslate(q, lang, outs) { // cümle çevirisi: indirilen paket (Bergamot) ya da tarayıcının cihaz içi çevirisi
+  const put = (l, t) => { if (trQ.trim() !== q) return; const b = app.querySelector(`.trout[data-to="${l}"]`); if (!b) return; b.querySelector("p").textContent = t; b.querySelector("span").textContent = LNAME[l] + " · makine çevirisi"; const ls = b.querySelector("[data-say]"); if (ls) ls.dataset.say = t; };
+  for (const tl of outs) {
+    try {
+      if (cevReady()) { put(tl, await cevTranslate(q, lang, tl)); continue; }
+      if (!("Translator" in self)) continue;
+      if (await Translator.availability({ sourceLanguage: lang, targetLanguage: tl }) !== "available") continue;
       const t = await Translator.create({ sourceLanguage: lang, targetLanguage: tl });
-      out.push([tl, await t.translate(q)]);
-    }
-    const el = $("#trFull"); if (!el || trQ.trim() !== q || !out.length) return;
-    el.innerHTML = `<div class="statsbox"><div class="sh"><b>Cümle çevirisi</b><span>cihazda</span></div>${out.map(([tl, t]) => `<p${tl === "ar" ? ' class="ar" lang="ar" style="font-size:1.25rem"' : ""}>${esc(t)}</p>`).join("")}</div>`;
-  } catch (e) {}
+      put(tl, await t.translate(q));
+    } catch (e) { const b = app.querySelector(`.trout[data-to="${tl}"] span`); if (b && trQ.trim() === q) b.textContent = LNAME[tl] + " · kelime kelime"; }
+  }
 }
 
 // ---------- sözlük (çevrimdışı, bütün kelimeler) ----------
@@ -680,6 +679,7 @@ function settings() {
     <p>Örnek cümleler: Tatoeba (<a href="https://tatoeba.org" target="_blank" rel="noopener">tatoeba.org</a>) katkıcıları; lisans: CC BY 2.0 FR.</p>
     <p>Kur’an metni, kök ve lemma bilgileri: Quranic Arabic Corpus (Kais Dukes, <a href="https://corpus.quran.com" target="_blank" rel="noopener">corpus.quran.com</a>) morfoloji verisi v0.4 ve furqan.co düzeltmeleri; lisans: GNU GPL.</p>
     <p>Kelime sıklığı: FrequencyWords (Hermit Dave), OpenSubtitles verisinden; lisans: CC BY-SA 4.0.</p>
+    <p>Çevrimdışı cümle çevirisi (isteğe bağlı paket): Mozilla Firefox Translations modelleri ve bergamot-translator motoru; lisans: Mozilla Public License 2.0. zstd açıcı: fzstd (MIT).</p>
     <p>Ayet mealleri: QuranEnc.com, Rowwad Tercüme Merkezi Türkçe meali (turkish_rwwad v1.0.4). Hadis çevirileri: HadeethEnc.com, Tercüme Edilmiş Nebevî Hadisler Ansiklopedisi. Bu metinler kaynaklarının koşullarıyla, değiştirilmeden kullanılır; GPL kapsamında değildir.</p>
     <p>Yazı tipleri: Amiri ve Rubik; lisans: SIL Open Font License.</p></details>
   <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, XP, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
