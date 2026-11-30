@@ -243,7 +243,10 @@ function makeQ(id) {
   }
   return { type: "q", id, dir, opts: shuffle([id, ...out]), picked: null };
 }
+// Kartlarda dokunsal geri bildirim (Ayarlar → Titreşim)
+function buzz(ok) { try { if (S.set.hap !== false && navigator.vibrate) navigator.vibrate(ok ? 15 : [35, 50, 35]); } catch (e) {} }
 function grade(id, ok) {
+  buzz(ok);
   const s = S.p[id];
   if (cur && cur.dir) { const d = S.ds[cur.dir] = S.ds[cur.dir] || { r: 0, w: 0 }; d[ok ? "r" : "w"]++; }
   if (ok) { s[0] = Math.min(8, s[0] + 1); s[2]++; } else { const st = STAR(s[0]); s[0] = st <= 1 ? 1 : STAR_FIRST[st - 1]; s[3]++; }
@@ -320,6 +323,7 @@ function study() {
   }
   app.innerHTML = h;
   bindPlan(); bindUnlock();
+  if (!fresh && !S.tour && !tourOn) { tourOn = true; setTimeout(startTour, 350); }
   // events
   const bk = $("#back"); if (bk) bk.onclick = () => { if (cur && cur.picked !== null && cur.picked !== undefined) cur.paused = true; viewing = hist.length - 1; render(); };
   if (cur.type === "intro") {
@@ -595,11 +599,37 @@ function dictView(seg) {
 
 // "Soru ve önerileriniz": e-posta uygulamasını açar; uygulama hiçbir şey göndermez
 const CONTACT = "{{CONTACT_EMAIL}}";
+// Soru ve öneriler: uygulama içinde yazılır, geliştiriciye otomatik iletilir (app.config.json feedbackForm: Google Form).
+// Kullanıcıdan e-posta ya da kişisel bilgi istenmez; yalnızca yazdığı metin, kategori, uygulama sürümü ve dil gönderilir.
+const FB = { url: "{{FB_URL}}", text: "{{FB_TEXT}}", kind: "{{FB_KIND}}", meta: "{{FB_META}}" };
+const FB_OK = /^https:\/\/docs\.google\.com\/forms\//.test(FB.url) && !IN_CLAUDE;
+let fbKind = "Öneri", fbSent = false;
 function feedbackCard() {
-  if (!/@/.test(CONTACT)) return "";
-  const body = "\n\n\n---\n{{APP_NAME}} sürüm {{VERSION}} · " + (IN_CLAUDE ? "claude.ai" : "uygulama") + " · " + navigator.language;
-  const href = "mailto:" + CONTACT + "?subject=" + encodeURIComponent("{{APP_NAME}}: soru / öneri") + "&body=" + encodeURIComponent(body);
-  return `<div class="set"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var? E-posta uygulaman açılır; mesajı sen gönderirsin.</p><a class="btn" href="${href}">✉️ E-posta yaz</a></div>`;
+  if (!FB_OK && !/@/.test(CONTACT)) return "";
+  const meta = "{{APP_NAME}} {{VERSION}} · " + (IN_CLAUDE ? "claude.ai" : "uygulama") + " · " + navigator.language;
+  if (!FB_OK) { // form adresi yoksa: e-posta uygulaması
+    const href = "mailto:" + CONTACT + "?subject=" + encodeURIComponent("{{APP_NAME}}: soru / öneri") + "&body=" + encodeURIComponent("\n\n\n---\n" + meta);
+    return `<div class="set"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var?</p><a class="btn" href="${href}">✉️ E-posta yaz</a></div>`;
+  }
+  return `<details class="set fbk anim" id="fbD"><summary><h3 style="display:inline">💬 Soru ve önerileriniz</h3></summary>
+    ${fbSent ? `<p class="okt"><b>Teşekkürler!</b> Mesajın geliştiriciye ulaştı. Her mesaj okunur; düzeltmeler sonraki sürümlerde gelir.</p><button class="btn sm" id="fbMore">Yeni mesaj yaz</button>`
+    : `<p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var? Yaz, doğrudan geliştiriciye gitsin.</p>
+    <div class="pills small">${["Öneri", "Hata", "Soru", "Çeviri hatası"].map(k => `<button data-fbk="${k}" aria-pressed="${fbKind === k}">${k}</button>`).join("")}</div>
+    <textarea id="fbT" rows="5" maxlength="1500" placeholder="Mesajını buraya yaz…" aria-label="Mesaj"></textarea>
+    <div class="fbrow"><small class="mut" id="fbN">0/1500</small><button class="btn primary" id="fbSend" disabled>Gönder</button></div>
+    <p class="note mut">Adını, telefonunu, adresini ya da e-postanı yazma; mesajın isimsiz gönderilir. Bu yüzden cevap veremiyoruz. Mesajla birlikte yalnızca uygulama sürümü ve dil ayarı gider.</p>`}</details>`;
+}
+function bindFeedback() {
+  const t = $("#fbT"), send = $("#fbSend"), n = $("#fbN");
+  app.querySelectorAll("[data-fbk]").forEach(b => b.onclick = e => { e.stopPropagation(); fbKind = b.dataset.fbk; app.querySelectorAll("[data-fbk]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  if (t) t.oninput = () => { n.textContent = t.value.length + "/1500"; send.disabled = t.value.trim().length < 5; };
+  if (send) send.onclick = async () => {
+    const body = new URLSearchParams(); body.set(FB.text, t.value.trim()); if (FB.kind) body.set(FB.kind, fbKind); if (FB.meta) body.set(FB.meta, "{{APP_NAME}} {{VERSION}} · " + navigator.language);
+    send.disabled = true; send.textContent = "Gönderiliyor…";
+    try { await fetch(FB.url, { method: "POST", mode: "no-cors", body }); fbSent = true; settings(); const d = $("#fbD"); if (d) d.open = true; toast("Mesajın gönderildi. Teşekkürler!"); }
+    catch (e) { send.disabled = false; send.textContent = "Gönder"; toast("Gönderilemedi. İnternet bağlantını kontrol edip tekrar dene."); }
+  };
+  const m = $("#fbMore"); if (m) m.onclick = () => { fbSent = false; settings(); const d = $("#fbD"); if (d) d.open = true; };
 }
 
 let fedit = null;
@@ -624,25 +654,26 @@ function settings() {
   <div class="set"><h3>Ses</h3>${IN_CLAUDE ? `<p>Telefonların kendi Arapça sesleri tek kelimelerde harekeleri sık sık yanlış okur. Claude sesi harekelere daha sadık kalır ama yalnızca Chrome gibi tarayıcılarda çalışır; Safari’de ve Claude uygulamasında çalışmaz.${ttsCap ? " Bu ekranda Claude sesi kullanılabilir." : " Bu ekranda Claude sesi kullanılamıyor."}</p>` : `<p>Telaffuz telefonunun Arapça sesiyle okunur. Ses gelmiyorsa ya da harekeler yanlış okunuyorsa telefonun ayarlarından daha kaliteli bir Arapça ses indirebilirsin (Ayarlar → Metin okuma → Google Konuşma Hizmetleri → Ses verilerini yükle → Arapça).</p>`}
     ${IN_CLAUDE ? `<p style="margin:0 0 6px;color:var(--ink)">Ses kaynağı</p><div class="pills" style="margin-bottom:10px">${pill("voice", "auto", "Otomatik")}${pill("voice", "claude", "Claude sesi")}${pill("voice", "device", "Telefonun sesi")}</div>` : ""}
     <p style="margin:0 0 6px;color:var(--ink)">Doğru / yanlış sesleri</p><div class="pills" style="margin-bottom:10px">${pill("fx", true, "Açık")}${pill("fx", false, "Kapalı")}</div>
+    ${"vibrate" in navigator ? `<p style="margin:0 0 6px;color:var(--ink)">Titreşim</p><div class="pills" style="margin-bottom:10px">${pill("hap", true, "Açık")}${pill("hap", false, "Kapalı")}</div>` : ""}
     <p style="margin:0 0 6px;color:var(--ink)">Hız</p><div class="pills" style="margin-bottom:10px">${pill("vrate", 0.7, "Yavaş")}${pill("vrate", 0.85, "Orta")}${pill("vrate", 1, "Normal")}</div>
     <div class="row" style="margin-top:4px">${IN_CLAUDE ? `<button class="btn" id="vtC">Claude sesini dene</button>` : ""}<button class="btn" id="vtD">${IN_CLAUDE ? "Telefonun sesini dene" : "Sesi dene"}</button></div></div>
   ${sesBox()}
   <div class="set"><h3>Otomatik geçiş</h3><p>Cevabı gösterdikten sonra sonraki karta kendiliğinden geçer. “Devam”a basarak beklemeden de geçebilirsin.</p>
     <p style="margin:0 0 6px;color:var(--ink)">Doğru cevapta</p><div class="pills" style="margin-bottom:12px">${[0, 1.5, 2, 3].map(n => pill("okSec", n, n ? String(n).replace(".", ",") + " sn" : "Kapalı")).join("")}</div>
     <p style="margin:0 0 6px;color:var(--ink)">Yanlış cevapta</p><div class="pills">${[0, 3, 4, 6].map(n => pill("badSec", n, n ? n + " sn" : "Kapalı")).join("")}</div></div>
-  <div class="set"><h3>Kelime havuzu</h3><p>${fmt(N)} kelime, sık kullanılandan seyreğe sıralı. Bütün kelimelerin Türkçesi elle yazıldı ya da tek tek kontrol edildi. Günlük dilde nadir geçenler “(seyrek kullanılır)” diye işaretli. Yine de hatalı gördüğün bir kelimeyi bildirebilir ya da Kelimelerim’de anlamını kendin düzeltebilirsin.</p>
-    ${nflag ? `<p style="margin:10px 0 6px;color:var(--ink)">Bildirdiğin kelimeler (${nflag})</p><div class="flist">${Object.keys(S.flag).slice(0, 100).map(k => `<div class="frow"><span class="ar" lang="ar">${W[k][0]}</span><span class="ft">${esc(W[k][2])}</span>${fedit === +k ? `<input id="fIn" value="${esc(W[k][2])}" aria-label="Doğru anlam"><button class="btn primary sm" data-fs="${k}">Kaydet</button>` : `<button class="btn sm" data-fe="${k}">Düzelt</button><button class="btn sm" data-fu="${k}">Geri al</button>`}</div>`).join("")}</div>
-    <button class="btn" id="unflag" style="margin-top:8px">Hepsini geri al</button>` : ""}</div>
   ${dgs && tipItems.length ? `<div class="set support"><h3>Destek ol</h3><p>{{APP_NAME}} reklamsız ve ücretsiz. Beğendiysen küçük bir destekle geliştirilmesine katkıda bulunabilirsin. Destekler yalnızca teşekkür amaçlıdır, uygulamada hiçbir şeyi değiştirmez.${S.tips ? ` <b>Desteğin için teşekkürler! 🌙</b>` : ""}</p>
     ${gate ? `<div class="gate"><p><b>Ebeveyn onayı:</b> Ödemeye geçmeden önce bir yetişkin şu soruyu cevaplasın.</p><p class="gq">${gate.a} × ${gate.b} = ?</p><div class="row"><input id="gIn" inputmode="numeric" aria-label="Cevap"><button class="btn primary sm" id="gOk">Onayla</button><button class="btn sm" id="gNo">Vazgeç</button></div></div>` : `<div class="tips">${tipItems.map(d => `<button class="btn tip" data-tip="${esc(d.itemId)}"><span>${esc(TIP_LABEL[d.itemId] || d.title)}</span><b>${esc(fmtPrice(d.price))}</b></button>`).join("")}</div>`}</div>` : ""}
-  <div class="set"><h3>Seviye ve ilerleme</h3><p>Seviye tespit sınavı ilerlemeni silmez; yalnızca bildiğin kelimeleri ekler. Baştan başlamak istersen ilerlemeni sıfırlayabilirsin.</p>
-    <div class="row"><button class="btn" id="setTest">Seviye tespit sınavı</button><button class="btn" id="setReset">İlerlemeyi sıfırla</button></div></div>
+  <div class="set"><h3>Seviye tespit sınavı</h3><p>Arapça biliyorsan seviyeni ölç. Sınav ilerlemeni silmez; yalnızca bildiğin kelimeleri ekler.</p>
+    <div class="row"><button class="btn" id="setTest">Sınava gir</button></div></div>
   <div class="set"><h3>Yedekle ve geri yükle</h3><p>İlerlemenin bir kopyasını al. Telefon değiştirdiğinde ya da uygulamayı yeniden yüklediğinde bu yedekle kaldığın yerden devam edersin.</p>
     <div class="row"><button class="btn" id="bkSave">${IN_CLAUDE ? "Yedeği kopyala" : "Yedek dosyası indir"}</button><button class="btn" id="bkLoad">Yedekten yükle</button></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
     <details class="bkp"><summary>Metin olarak yapıştırıp yükle</summary><textarea id="bkText" rows="3" placeholder="Yedek metnini buraya yapıştır" aria-label="Yedek metni"></textarea><div class="row"><button class="btn sm" id="bkApply">Yapıştırılanı yükle</button></div></details></div>
   ${feedbackCard()}
   <details class="set about"><summary><h3 style="display:inline">Hakkında, kaynaklar ve lisanslar</h3></summary>
+  <div class="pool"><h4>Kelime havuzu</h4><p>${fmt(N)} kelime, sık kullanılandan seyreğe sıralı. Bütün kelimelerin Türkçesi elle yazıldı ya da tek tek kontrol edildi. Günlük dilde nadir geçenler “(seyrek kullanılır)” diye işaretli. Yine de hatalı gördüğün bir kelimeyi bildirebilir ya da Kelimelerim’de anlamını kendin düzeltebilirsin.</p>
+    ${nflag ? `<p style="margin:10px 0 6px;color:var(--ink)">Bildirdiğin kelimeler (${nflag})</p><div class="flist">${Object.keys(S.flag).slice(0, 100).map(k => `<div class="frow"><span class="ar" lang="ar">${W[k][0]}</span><span class="ft">${esc(W[k][2])}</span>${fedit === +k ? `<input id="fIn" value="${esc(W[k][2])}" aria-label="Doğru anlam"><button class="btn primary sm" data-fs="${k}">Kaydet</button>` : `<button class="btn sm" data-fe="${k}">Düzelt</button><button class="btn sm" data-fu="${k}">Geri al</button>`}</div>`).join("")}</div>
+    <button class="btn" id="unflag" style="margin-top:8px">Hepsini geri al</button>` : ""}</div>
     <p><b>{{APP_NAME}}</b> Arapça kelime, dil bilgisi ve okuma çalışmaları için hazırlandı. Verilerin tamamı bu cihazda saklanır${IN_CLAUDE ? " (ve Claude hesabında eşitlenir)" : ""}; hiçbir kişisel veri toplanmaz.</p>
     <p>Geliştirici: {{DEV_NAME}}. Kaynak kodu (GPL-3.0-or-later): <a href="https://github.com/{{GITHUB_USER}}/{{REPO}}" target="_blank" rel="noopener">github.com/{{GITHUB_USER}}/{{REPO}}</a></p>
     <p>Kelime, çekim ve anlam verileri: Vikisözlük (Wiktionary) katkıcıları, kaikki.org üzerinden; lisans: CC BY-SA 4.0. Türkçe anlamlar bu veriler temel alınarak elle düzenlendi ve aynı lisansla paylaşılır.</p>
@@ -651,10 +682,10 @@ function settings() {
     <p>Kelime sıklığı: FrequencyWords (Hermit Dave), OpenSubtitles verisinden; lisans: CC BY-SA 4.0.</p>
     <p>Ayet mealleri: QuranEnc.com, Rowwad Tercüme Merkezi Türkçe meali (turkish_rwwad v1.0.4). Hadis çevirileri: HadeethEnc.com, Tercüme Edilmiş Nebevî Hadisler Ansiklopedisi. Bu metinler kaynaklarının koşullarıyla, değiştirilmeden kullanılır; GPL kapsamında değildir.</p>
     <p>Yazı tipleri: Amiri ve Rubik; lisans: SIL Open Font License.</p></details>
-  <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Tüm öğrenme geçmişin silinir.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
+  <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, XP, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
     const k = b.dataset.k; let v = b.dataset.v;
-    S.set[k] = ["daily", "okSec", "badSec", "vrate", "goal"].includes(k) ? +v : (k === "auto" || k === "lmix" || k === "fx" || k === "remStreak") ? v === "true" : v;
+    S.set[k] = ["daily", "okSec", "badSec", "vrate", "goal"].includes(k) ? +v : (k === "auto" || k === "lmix" || k === "fx" || k === "hap" || k === "remStreak") ? v === "true" : v;
     save(); if (cur && cur.type !== "intro") cur = null; if (/^rem|goal/.test(k)) schedulePlan(); settings();
   });
   bindRemCard();
@@ -665,10 +696,11 @@ function settings() {
   app.querySelectorAll("[data-tip]").forEach(b => b.onclick = () => { gate = { sku: b.dataset.tip, a: 6 + Math.floor(Math.random() * 4), b: 6 + Math.floor(Math.random() * 4) }; settings(); const g = $("#gIn"); if (g) g.focus(); });
   const gOk = $("#gOk"); if (gOk) gOk.onclick = () => { const v = +($("#gIn").value || "").trim(); if (v === gate.a * gate.b) { const sku = gate.sku; gate = null; settings(); buyTip(sku); } else toast("Cevap yanlış."); };
   const gNo = $("#gNo"); if (gNo) gNo.onclick = () => { gate = null; settings(); };
+  bindFeedback();
   $("#setTest").onclick = () => { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); window.scrollTo(0, 0); };
-  $("#setReset").onclick = () => {
+  $("#reset").onclick = () => {
     if (!confirm("Bütün ilerlemen (kelimeler, dersler, XP, rozetler, takvim) silinecek. Ayarların ve düzelttiğin anlamlar kalır. Bu geri alınamaz. Emin misin?")) return;
-    const keep = { set: S.set, cm: S.cm, flag: S.flag };
+    const keep = { set: S.set, cm: S.cm, flag: S.flag, tour: S.tour };
     S = normalize(Object.assign(DEF(), keep, { welcomed: 1 })); cur = null; recent = []; hist.length = 0; save(); applyTheme();
     if (confirm("İlerlemen sıfırlandı. Şimdi seviye tespit sınavına girmek ister misin? (İstemezsen en baştan başlarsın.)")) { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); }
     else { toast("İlerleme sıfırlandı."); location.hash = "#calis"; }
@@ -697,7 +729,6 @@ function settings() {
   app.querySelectorAll("[data-fu]").forEach(b => b.onclick = () => { delete S.flag[b.dataset.fu]; save(); settings(); });
   app.querySelectorAll("[data-fe]").forEach(b => b.onclick = () => { fedit = +b.dataset.fe; settings(); const f = $("#fIn"); if (f) { f.focus(); f.select(); } });
   app.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => { const k = +b.dataset.fs, v = ($("#fIn").value || "").trim(); if (!v) return; S.cm[k] = v; W[k][2] = v; delete S.flag[k]; fedit = null; save(); toast("Anlam düzeltildi, kelime yeniden sorulacak."); settings(); });
-  $("#reset").onclick = () => { if (confirm("Tüm ilerleme silinsin mi? Bu geri alınamaz.")) { S = DEF(); save(); cur = null; recent = []; toast("İlerleme sıfırlandı."); settings(); } };
 }
 
 // ---------- fiil çekimi verisi ----------
@@ -790,9 +821,8 @@ function practice() {
   };
   if (view === "dersler") {
     // En önemli adım üstte: okumayı bilmeyene Elifbâ, sonra sıradaki hazır dil bilgisi dersi
-    const alfDone = ALF_EX.every(k => ((S.alf || {})[k] || 0) >= 6);
     let nx = "";
-    if (!alfDone && learnedIds().length === 0) nx = `<div class="nextc"><span>Sıradaki adım</span><b>Elifbâ: Arap harfleri</b><p>Arapça okumayı yeni öğreniyorsan önce harfleri ve harekeleri öğren.</p><button class="btn primary" data-nx="alf">Başla</button></div>`;
+    if (!alfDone() && learnedIds().length === 0) nx = `<div class="nextc"><span>Sıradaki adım</span><b>Elifbâ: Arap harfleri</b><p>Arapça okumayı yeni öğreniyorsan önce harfleri ve harekeleri öğren.</p><button class="btn primary" data-nx="alf">Başla</button></div>`;
     else { const k = LESSONS.findIndex(L => (S.gr[L.id] || 0) < 6 && lessonReady(L)); if (k >= 0) nx = `<div class="nextc"><span>Sıradaki ders${LESSONS[k].lv ? " · " + LESSONS[k].lv : ""}</span><b>${esc(LESSONS[k].t)}</b><p>Öğrendiğin kelimeler bu ders için yeterli.</p><button class="btn primary" data-nx="${k}">Derse başla</button></div>`; }
     app.innerHTML = `<h2>Dersler</h2>
     <p class="sub">Arapçayı adım adım öğreten bölümler.</p>${nx}${B.les}${B.fiil}${B.pron}${B.alf}`;
@@ -1564,7 +1594,7 @@ function lvSummary(n, k) {
 function partsBlock() {
   const P = [["Kelimeler", learnedIds().length, dictIds().length], ["Dil bilgisi dersleri", LESSONS.filter(L => (S.gr[L.id] || 0) >= 6).length, LESSONS.length],
     ["Ayet ve hadisler", TXV.filter(k => (S.tb || {})[k] !== undefined).length, TXV.length], ["Konuşma pratiği", DLG.filter((d, i) => (S.dl || {})[i] !== undefined).length, DLG.length],
-    ...(typeof PRON !== "undefined" ? [["Telaffuz", PRON.filter(c => (S.pr || {})[c.id] !== undefined).length, PRON.length]] : []), ["Elifbâ alıştırmaları", ALF_EX.filter(x => ((S.alf || {})[x] || 0) >= 6).length, ALF_EX.length],
+    ...(typeof PRON !== "undefined" ? [["Telaffuz", PRON.filter(c => (S.pr || {})[c.id] !== undefined).length, PRON.length]] : []), ["Elifbâ alıştırmaları", ALF_EX.filter(alfOk).length, ALF_EX.length],
     ["Rozetler", badgeCount(), BADGES.length]];
   return fold("parts", `<b>Bölümler</b><small><span class="hl">${fmt(P[0][1])}</span> kelime · <span class="hl">${P[1][1]}/${P[1][2]}</span> ders · <span class="hl">${P[2][1]}/${P[2][2]}</span> metin</small>`, `<div class="statsbox">
     ${P.map(([t, a, n]) => `<div class="covrow"><span>${t}</span><b>${fmt(a)}/${fmt(n)}</b></div><div class="meter"><i style="width:${n ? 100 * a / n : 0}%"></i></div>`).join("")}</div>`);
@@ -1611,7 +1641,7 @@ function ptVocabQ(b) {
   for (let t = 0; t < 80 && opts.length < 4; t++) { const j = ORDER[a + Math.floor(Math.random() * (hi - a))]; if (used.has(firstM(j)) || OFF(j) || !firstM(j)) continue; used.add(firstM(j)); opts.push(j); }
   return { i, opts: shuffle(opts) };
 }
-function ptExit() { const f = gv.from; gv = { mode: "main" }; if (f === "ayarlar") { if (view === "ayarlar") settings(); else location.hash = "#ayarlar"; } else if (view === "gelisim") growth(); else location.hash = "#gelisim"; }
+function ptExit() { const f = gv.from; gv = { mode: "main" }; if (!S.tour) { location.hash = "#calis"; return; } if (f === "ayarlar") { if (view === "ayarlar") settings(); else location.hash = "#ayarlar"; } else if (view === "gelisim") growth(); else location.hash = "#gelisim"; }
 function placement() {
   if (!pt) {
     app.innerHTML = `<div class="top"><button class="linkbtn" id="ptBack">← ${gv.from === "ayarlar" ? "Ayarlar" : "Gelişim"}</button></div>
@@ -2032,6 +2062,9 @@ function syl(L, h, long) { // hece ve Türkçe okunuşu
   return [c + HAREKE[h][0] + lv, cons + lr];
 }
 const ALF_EX = ["tani", "ses", "hece", "kelime"];
+// Kelime çalışmasına geçmiş (en az 10 kelime öğrenmiş) biri harfleri okuyabiliyor demektir: Elifbâ tamamlanmış sayılır
+const alfOk = k => ((S.alf || {})[k] || 0) >= 6 || learnedIds().length >= 10;
+const alfDone = () => ALF_EX.every(alfOk);
 const ALF_NAME = { tani: "Harfi tanı", ses: "Sesten harfe", hece: "Hece oku", kelime: "Kelime oku" };
 function alfQ(kind) {
   const L = pick1(LETTERS), others = shuffle(LETTERS.filter(x => x !== L));
@@ -2126,8 +2159,8 @@ tier("pratik", "cj", n => nF(n) + " çekim", n => "Fiil çekiminde " + nF(n) + "
 tier("pratik", "sp", n => nF(n) + " harf dizme", n => "Harf dizmede " + nF(n) + " doğru", () => rOf(S.sp), [10, 50, 200, 500]);
 tier("pratik", "cm", n => nF(n) + " cümle", n => "Cümle pratiğinde " + nF(n) + " doğru", () => rOf(S.md.sent), [10, 50, 200, 500]);
 tier("pratik", "tr", n => nF(n) + " üçlü çeviri", n => "Üçlü çeviride " + nF(n) + " doğru", () => rOf(S.md.tri), [10, 50, 200, 500]);
-BADGES.push(["alf1", "İlk harfler", "Bir Elifbâ alıştırmasını 6/8 ile geç", () => ALF_EX.some(k => ((S.alf || {})[k] || 0) >= 6), "diger"],
-  ["elif", "Elifbâ", "Alfabe alıştırmalarının hepsini 6/8 ile geç", () => ALF_EX.every(k => ((S.alf || {})[k] || 0) >= 6), "diger"],
+BADGES.push(["alf1", "İlk harfler", "Bir Elifbâ alıştırmasını 6/8 ile geç", () => ALF_EX.some(alfOk), "diger"],
+  ["elif", "Elifbâ", "Alfabe alıştırmalarının hepsini 6/8 ile geç", () => alfDone(), "diger"],
   ["sinav", "Seviyemi biliyorum", "Seviye tespit sınavını bitir", () => !!S.place, "diger"],
   ["destek", "Destekçi", "Uygulamaya destek ol", () => (S.tips || 0) > 0, "diger"]);
 const BADGE_IDS = new Set(BADGES.map(b => b[0]));
@@ -2169,6 +2202,62 @@ function xpBlock() {
     <details class="allb"><summary>Bütün rozetler</summary>${byCat.map(([t, list]) => `<div class="bcat"><b>${t}</b> <span>${list.filter(b => (S.bd || {})[b[0]]).length}/${list.length}</span><div class="bchips">${list.map(b => `<span class="bchip${(S.bd || {})[b[0]] ? " on" : ""}" title="${esc(b[2])}">${(S.bd || {})[b[0]] ? "🏅" : "·"} ${esc(b[1])}</span>`).join("")}</div></div>`).join("")}</details></div>`;
 }
 function bindRewards() { app.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => { S.set.acc = b.dataset.acc; save(); applyTheme(); render(); }); }
+
+// ---------- Tanıtım turu (ilk açılışta bir kez; seviye sınavından sonra ya da doğrudan) ----------
+let tourOn = false;
+const TOUR = [
+  [".tile.card, .tile.done", "Kelime kartları", "Her gün yeni kelimeler ve tekrarların burada. Doğru bildikçe kelime yıldız kazanır ve daha seyrek sorulur."],
+  ["#planD", "Bugünün planı", "“Hızlı başla” sıradaki işe götürür. Satıra dokununca planın ayrıntısı açılır."],
+  ['nav a[data-v="dersler"]', "Dersler", "Dil bilgisi dersleri, fiil çekimleri, telaffuz ve Elifbâ adım adım."],
+  ['nav a[data-v="pratik"]', "Pratik", "Ayet ve hadis okuma, diyaloglar, cümle kurma ve çeviri alıştırmaları."],
+  ['nav a[data-v="gelisim"]', "Gelişim", "Seviyen, yıldızlı kelime listen, takvimin ve rozetlerin. Rozetler yeni temaların kilidini açar."],
+  ['[data-hd="dict"]', "Çeviri", "Arapça, Türkçe ve İngilizce arasında kelime ve cümle çevir; internetsiz çalışır."],
+  ['[data-hd="set"]', "Ayarlar", "Günlük hedef, ses, titreşim, hatırlatmalar ve yedekleme."]];
+function startTour(k = 0) {
+  document.querySelectorAll(".tour").forEach(x => x.remove());
+  if (view !== "calis") { tourOn = false; return; }
+  while (k < TOUR.length && !document.querySelector(TOUR[k][0])) k++;
+  const end = () => { document.querySelectorAll(".tour").forEach(x => x.remove()); S.tour = 1; tourOn = false; save(); };
+  if (k >= TOUR.length) return end();
+  const el = document.querySelector(TOUR[k][0]);
+  if (!el.closest("nav")) el.scrollIntoView({ block: "center" });
+  const r = el.getBoundingClientRect(), pad = 6, below = r.top + r.height / 2 < innerHeight / 2;
+  const box = document.createElement("div"); box.className = "tour"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Tanıtım");
+  box.innerHTML = `<div class="tring" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + 2 * pad}px;height:${r.height + 2 * pad}px"></div>
+    <div class="tcard" style="${below ? `top:${Math.min(innerHeight - 190, r.bottom + 14)}px` : `bottom:${Math.min(innerHeight - 190, innerHeight - r.top + 14)}px`}">
+    <small>${k + 1}/${TOUR.length}</small><b>${TOUR[k][1]}</b><p>${TOUR[k][2]}</p>
+    <div class="row"><button class="btn sm" data-tour="skip">Geç</button><button class="btn primary sm" data-tour="next">${k === TOUR.length - 1 ? "Bitir" : "İleri"}</button></div></div>`;
+  document.body.appendChild(box);
+  box.querySelector('[data-tour="skip"]').onclick = end;
+  box.querySelector('[data-tour="next"]').onclick = () => startTour(k + 1);
+  box.querySelector('[data-tour="next"]').focus();
+}
+
+// ---------- Açılır pencereler: kayarak açılır/kapanır; açılınca görünür olacak kadar kaydırılır,
+// kapanınca başlığı ortalanır; açıkken içinde etkileşimli olmayan bir yere dokununca kapanır ----------
+const RM = () => !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const INTERACTIVE = "button, a, input, textarea, select, label, summary, [data-cal], [data-say], .opts, svg.mosaic";
+function slideD(d, open) {
+  const navH = (document.querySelector("nav.tabs") || { offsetHeight: 0 }).offsetHeight;
+  const after = () => {
+    if (open) { const r = d.getBoundingClientRect(), room = innerHeight - navH - 8; if (r.bottom > room) window.scrollBy({ top: Math.min(r.top - 8, r.bottom - room), behavior: RM() ? "auto" : "smooth" }); }
+    else { const r = d.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight - navH) d.scrollIntoView({ block: "center", behavior: RM() ? "auto" : "smooth" }); }
+  };
+  if (!d.animate || RM()) { d.open = open; return after(); }
+  const from = d.offsetHeight; d.open = true; const full = d.offsetHeight;
+  d.open = false; const closed = d.offsetHeight; d.open = true;
+  d.style.overflow = "hidden";
+  const a = d.animate([{ height: from + "px" }, { height: (open ? full : closed) + "px" }], { duration: 220, easing: "cubic-bezier(.2,.7,.2,1)" });
+  a.onfinish = a.oncancel = () => { d.style.overflow = ""; if (!open) d.open = false; after(); };
+}
+app.addEventListener("click", e => {
+  const sum = e.target.closest("summary"), d = sum ? sum.parentElement : e.target.closest("details[open]");
+  if (!d || d.tagName !== "DETAILS" || d.closest(".list")) return;
+  if (sum) { const it = e.target.closest(INTERACTIVE); if (it && it !== sum) return; e.preventDefault(); slideD(d, !d.open); return; }
+  if (e.target.closest(INTERACTIVE) || e.target.closest("details") !== d) return;
+  if (String(getSelection && getSelection()).length) return;
+  slideD(d, false);
+});
 
 // ---------- router ----------
 let hasGesture = false;

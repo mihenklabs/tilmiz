@@ -65,15 +65,41 @@ test("çeviri: kelime ve cümle, üç dil", () => {
 });
 
 test("ayarlar: ilerlemeyi sıfırla (onaylı), ayarlar kalır; seviye sınavı ayarlardan açılır", () => {
-  const a = openApp({ state: { ...learnedState([1, 2, 3]), set: { daily: 15 } }, hash: "ayarlar" });
+  const a = openApp({ state: { ...learnedState([1, 2, 3]), tour: 1, set: { daily: 15 } }, hash: "ayarlar" });
+  assert.equal(a.$$("#reset").length, 1, "tek sıfırlama düğmesi");
+  assert.equal(a.$("#setReset"), null);
   let asks = 0; a.window.confirm = () => (++asks === 1);
-  a.click("#setReset");
+  a.click("#reset");
   assert.equal(a.ev("Object.keys(S.p).length"), 0);
   assert.equal(a.ev("S.set.daily"), 15);
   a.go("ayarlar"); a.click("#setTest");
   assert.match(a.text(), /Seviye tespit sınavı/);
   a.click("#ptBack");
-  assert.match(a.text(), /Seviye ve ilerleme/);
+  assert.match(a.text(), /Sınava gir/);
+  // kelime havuzu Hakkında içinde
+  assert.ok(a.$("details.about .pool"));
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("tanıtım turu ilk açılışta bir kez gösterilir; Elifbâ kelimeye geçende tamam sayılır", async () => {
+  const a = openApp({ state: learnedState(Array.from({ length: 12 }, (_, i) => i)) });
+  await new Promise(r => setTimeout(r, 450));
+  assert.ok(a.$(".tour"), "tur yok");
+  for (let k = 0; k < 10 && a.$(".tour"); k++) a.click('[data-tour="next"]');
+  assert.equal(a.$(".tour"), null);
+  assert.equal(a.ev("S.tour"), 1);
+  assert.equal(a.ev("alfDone()"), true);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("soru ve öneri: form adresi yoksa e-posta bağlantısı; açılır pencere içine dokununca kapanır", () => {
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1 }, hash: "ayarlar" });
+  assert.ok(a.$('.set a[href^="mailto:"]'));
+  const d = a.$("details.about");
+  a.click(d.querySelector("summary")); assert.equal(d.open, true);
+  a.click(d.querySelector("p")); assert.equal(d.open, false);
   assert.deepEqual(a.errors, []);
   a.close();
 });

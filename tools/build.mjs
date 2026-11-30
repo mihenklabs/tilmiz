@@ -34,6 +34,7 @@ const names = s => s.replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHOR
   .replace(/<!--billing-->([\s\S]*?)<!--\/billing-->/g, (m, x) => cfg.playBilling ? x : "")
   .replace(/<!--nobilling-->([\s\S]*?)<!--\/nobilling-->/g, (m, x) => cfg.playBilling ? "" : x)
   .replaceAll("{{SES_URL}}", cfg.sesUrl || "")
+  .replaceAll("{{FB_URL}}", (cfg.feedbackForm || {}).url || "").replaceAll("{{FB_TEXT}}", (cfg.feedbackForm || {}).text || "").replaceAll("{{FB_KIND}}", (cfg.feedbackForm || {}).kind || "").replaceAll("{{FB_META}}", (cfg.feedbackForm || {}).meta || "")
   .replaceAll("{{CONTACT_EMAIL}}", cfg.contactEmail || "").replaceAll("{{VERSION}}", pkgVersion);
 
 // JSON'u <script> içine güvenle koy
