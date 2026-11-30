@@ -29,9 +29,9 @@ Adlar (`app.config.json`): uygulama **Tilmiz**, geliştirici **Mihenk Labs**, Gi
 4. **İmza anahtarını ve şifreleri depoya koyma**; güvenli bir yerde (ör. parola yöneticisi + şifreli yedek) sakla. Kaybolursa uygulama güncellenemez. (`.gitignore` `*.keystore`, `signing*` dosyalarını zaten dışarıda tutar.)
 
 ### Önerilen: bu depodaki araçlarla (yerelde, tekrarlanabilir, hatırlatmalar dahil)
-Kurulu: JDK 17 ve Android SDK `D:\Android` altında; proje `D:\Android\tilmiz-twa`; emülatör `tilmiz35` (sürücü AEHD).
-1. Proje yoksa ya da `twa-manifest` değiştiyse: `npm run build`, sonra `node tools/android/generate.mjs D:/Android/tilmiz-twa` (site yayında değilse sona `http://localhost:8080/` ekle ve `npm run serve` açık olsun), ardından `local.properties` içine `sdk.dir=D:/Android/sdk`.
-2. İmzalı paket: `powershell -ExecutionPolicy Bypass -File tools\android\release.ps1`. İlk çalıştırmada imza anahtarını **depo dışında** (`D:\tilmiz-imza\`) oluşturur; şifre yalnızca pencerede sorulur, hiçbir dosyaya yazılmaz. Çıktı: `dist/twa/tilmiz.aab` (Play) ve `tilmiz.apk` (deneme). Betik yükleme anahtarının SHA-256 parmak izini de yazar.
+Kurulu: JDK 17 ve Android SDK `D:\Tilmiz\Android` altında; proje `D:\Tilmiz\Android\tilmiz-twa`; emülatör `tilmiz35` (sürücü AEHD).
+1. Proje yoksa ya da `twa-manifest` değiştiyse: `npm run build`, sonra `node tools/android/generate.mjs D:/Tilmiz/Android/tilmiz-twa` (site yayında değilse sona `http://localhost:8080/` ekle ve `npm run serve` açık olsun), ardından `local.properties` içine `sdk.dir=D:/Tilmiz/Android/sdk`.
+2. İmzalı paket: `powershell -ExecutionPolicy Bypass -File tools\android\release.ps1`. İlk çalıştırmada imza anahtarını **depo dışında** (`D:\Tilmiz\tilmiz-imza\`) oluşturur; şifre yalnızca pencerede sorulur, hiçbir dosyaya yazılmaz. Çıktı: `dist/twa/tilmiz.aab` (Play) ve `tilmiz.apk` (deneme). Betik yükleme anahtarının SHA-256 parmak izini de yazar.
 3. Şifreyi parola yöneticisine kaydet, anahtar dosyasını şifreli yedekle. Play App Signing açık olduğu için yükleme anahtarı kaybolursa Play desteğinden sıfırlatılabilir, ama zaman alır.
 
 ## 3. assetlinks.json

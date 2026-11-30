@@ -5,7 +5,7 @@ Kurallar: şifreler, anahtarlar ve ödemeler kullanıcıda kalır. Hiçbir dosya
 ## Aşama 1 – Yayına hazırlık (hazır olanlar)
 - Uygulama, testler (50), site derlemesi, gizlilik politikası, mağaza görselleri ve metinleri.
 - İletişim e-postası: mihenklabs@gmail.com. Git yazarı: Mihenk Labs.
-- Android projesi `D:\Android\tilmiz-twa`: hatırlatma kodu ve imzalı paket betiği (`tools/android/release.ps1`).
+- Android projesi `D:\Tilmiz\Android\tilmiz-twa`: hatırlatma kodu ve imzalı paket betiği (`tools/android/release.ps1`).
 - Emülatör `tilmiz35`: uygulama açılıyor. Açılışta çöken site ayarları kısayolu hatası giderildi.
 
 ## Aşama 2 – GitHub (karar: kullanıcı)

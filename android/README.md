@@ -23,11 +23,11 @@ node tools/android/generate.mjs ../tilmiz-twa http://localhost:8080/   # yayınd
 ```
 `generate.mjs` Bubblewrap çekirdeğiyle projeyi `dist/twa/twa-manifest.json`'dan üretir ve `integrate.mjs` ile bu klasördeki kodu ekler (LauncherActivity'ye iki yöntem, manifeste iki alıcı ve `RECEIVE_BOOT_COMPLETED`). Bubblewrap CLI ile `bubblewrap update` yaptıktan sonra `node tools/android/integrate.mjs <proje>` yeniden çalıştırılmalı.
 
-Derleme (JDK 17 ve Android SDK, bu bilgisayarda `D:\Android`):
+Derleme (JDK 17 ve Android SDK, bu bilgisayarda `D:\Tilmiz\Android`):
 ```
 cd ../tilmiz-twa
-echo sdk.dir=D:/Android/sdk > local.properties
-set JAVA_HOME=D:\Android\jdk-17.0.21.1+2
+echo sdk.dir=D:/Tilmiz/Android/sdk > local.properties
+set JAVA_HOME=D:\Tilmiz\Android\jdk-17.0.21.1+2
 gradlew assembleDebug        # deneme
 gradlew bundleRelease        # Play için .aab (imza anahtarıyla; anahtar ve şifre depoya yazılmaz)
 ```

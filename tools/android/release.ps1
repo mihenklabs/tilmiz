@@ -3,13 +3,13 @@
 # Kullanım (PowerShell):  powershell -ExecutionPolicy Bypass -File tools\android\release.ps1
 #   İlk kez çalıştırıldığında imza anahtarı yoksa oluşturur (keytool şifreyi kendisi sorar).
 param(
-  [string]$Keystore = "D:\tilmiz-imza\tilmiz-upload.keystore",
+  [string]$Keystore = "D:\Tilmiz\tilmiz-imza\tilmiz-upload.keystore",
   [string]$Alias = "tilmiz",
-  [string]$Project = "D:\Android\tilmiz-twa"
+  [string]$Project = "D:\Tilmiz\Android\tilmiz-twa"
 )
 $ErrorActionPreference = "Stop"
-$env:JAVA_HOME = "D:\Android\jdk-17.0.21.1+2"
-$env:GRADLE_USER_HOME = "D:\Android\gradle-home"
+$env:JAVA_HOME = "D:\Tilmiz\Android\jdk-17.0.21.1+2"
+$env:GRADLE_USER_HOME = "D:\Tilmiz\Android\gradle-home"
 $keytool = Join-Path $env:JAVA_HOME "bin\keytool.exe"
 $repo = Split-Path (Split-Path $PSScriptRoot)
 
