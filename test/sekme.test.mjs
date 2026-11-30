@@ -96,7 +96,7 @@ test("tanıtım turu ilk açılışta bir kez gösterilir; Elifbâ kelimeye geç
 
 test("soru ve öneri: form adresi yoksa e-posta bağlantısı; açılır pencere içine dokununca kapanır", () => {
   const a = openApp({ state: { v: 1, welcomed: true, tour: 1 }, hash: "ayarlar" });
-  assert.ok(a.$('.set a[href^="mailto:"]'));
+  assert.ok(a.$('#fbD') || a.$('.set a[href^="mailto:"]'));
   const d = a.$("details.about");
   a.click(d.querySelector("summary")); assert.equal(d.open, true);
   a.click(d.querySelector("p")); assert.equal(d.open, false);

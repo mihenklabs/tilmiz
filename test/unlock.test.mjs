@@ -47,7 +47,7 @@ test("ana ekranda 'yeni açıldı' kartı; 'Sonra' bir daha göstermez, 'Metni a
   assert.ok(a.ev(`S.ann.t.includes(${k0})`));
   a.close();
   const b = openApp({ state: st, hash: "calis" });
-  b.click("#unGo"); b.ev("route()");
+  b.click("[data-ungo]"); b.ev("route()");
   assert.equal(b.ev("pv.mode"), "text");
   assert.match(b.text(), /bildiğin/);
   assert.deepEqual(b.errors, []);

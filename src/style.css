@@ -415,3 +415,9 @@ details.fold .statsbox{border:none;padding:0;margin:0;background:none}
 .cevbox p{margin:4px 0 10px;font-size:.9rem;color:var(--muted)}.cevbox .mini{display:block;margin:8px 0 4px}
 .cevbox.ok{border-style:solid;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px}
 .cevbox.ok small{color:var(--muted)}
+details.unlock{padding:12px 14px}details.unlock>summary span{font-size:.98rem;line-height:1.35}
+details.unlock[open] .ung{display:none}
+details.unlock .row .btn{flex:1}
+.fbk>summary{list-style:none;cursor:pointer}.fbk>summary::-webkit-details-marker{display:none}
+.fbs h3{margin:0 0 4px}.fbs p{margin:0 0 10px}.fbs .btn{display:inline-flex;flex:none}
+.fbk[open] .fbs .btn,.fbk[open] .fbs p{display:none}

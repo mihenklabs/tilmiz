@@ -188,16 +188,29 @@ test("Gelişim: aylık takvim ve seviye ilerleme çubukları", () => {
   noErrors(a); a.close();
 });
 
-test("Soru ve önerileriniz: e-posta tanımlıysa mailto bağlantısı, değilse gizli", () => {
-  const a = openApp({ hash: "ayarlar", html: standaloneHtml().replace(/const CONTACT = "[^"]*";/, 'const CONTACT = "";') });
+test("Bize ulaşın: form adresi varsa uygulama içi form (e-posta istemez); yoksa mailto; ikisi de yoksa gizli", async () => {
+  const noForm = h => h.replace(/url: "https:\/\/docs\.google\.com\/forms\/[^"]*"/, 'url: ""');
+  const a = openApp({ hash: "ayarlar", html: noForm(standaloneHtml()).replace(/const CONTACT = "[^"]*";/, 'const CONTACT = "";') });
   assert.doesNotMatch(a.text(), /Soru ve önerileriniz/);
   a.close();
-  const html = standaloneHtml().replace(/const CONTACT = "[^"]*";/, 'const CONTACT = "destek@example.com";');
-  const b = openApp({ hash: "ayarlar", html });
+  const b = openApp({ hash: "ayarlar", html: noForm(standaloneHtml()).replace(/const CONTACT = "[^"]*";/, 'const CONTACT = "destek@example.com";') });
   const link = b.$('a[href^="mailto:destek@example.com"]');
   assert.ok(link, "mailto bağlantısı yok");
-  assert.match(decodeURIComponent(link.href), /subject=.*soru \/ öneri/);
+  assert.match(link.textContent, /Bize ulaşın/);
   noErrors(b); b.close();
+  // form: metin + tür + sürüm gönderilir, e-posta alanı yok
+  const sent = [];
+  const c = openApp({ hash: "ayarlar", state: { v: 1, welcomed: true, tour: 1 }, html: standaloneHtml().replace("const FB_OK = ", "const FB_OK = true || "), beforeParse: w => { w.fetch = async (u, o) => { sent.push([String(u), String(o && o.body)]); return { ok: true }; }; } });
+  assert.match(c.text(), /Bize ulaşın/);
+  assert.equal(c.$('#fbD input[type="email"]'), null);
+  c.click('[data-fbk="Hata"]');
+  const t = c.$("#fbT"); t.value = "Bir kelimenin anlamı yanlış."; t.dispatchEvent(new c.window.Event("input"));
+  c.click("#fbSend"); await new Promise(r => setTimeout(r, 20));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][0], /formResponse/);
+  assert.match(decodeURIComponent(sent[0][1].replace(/\+/g, " ")), /Bir kelimenin anlamı yanlış\..*Hata/s);
+  assert.match(c.text(), /Teşekkürler/);
+  noErrors(c); c.close();
 });
 
 test("Play dışında destek paketleri görünmez", () => {

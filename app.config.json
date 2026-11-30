@@ -20,5 +20,11 @@
   ],
   "playBilling": false,
   "sesUrl": "https://mihenklabs.github.io/tilmiz-ses/",
-  "ceviriUrl": "https://mihenklabs.github.io/tilmiz-ceviri/"
+  "ceviriUrl": "https://mihenklabs.github.io/tilmiz-ceviri/",
+  "feedbackForm": {
+    "url": "https://docs.google.com/forms/d/e/1FAIpQLSe3aRTtIaE9rYuZI9XtKpqkzLU9kDfLs5bnvhni4O4kpjI-dw/formResponse",
+    "text": "entry.906791323",
+    "kind": "entry.941365720",
+    "meta": "entry.373919049"
+  }
 }

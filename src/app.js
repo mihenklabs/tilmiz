@@ -608,12 +608,11 @@ function feedbackCard() {
   const meta = "{{APP_NAME}} {{VERSION}} · " + (IN_CLAUDE ? "claude.ai" : "uygulama") + " · " + navigator.language;
   if (!FB_OK) { // form adresi yoksa: e-posta uygulaması
     const href = "mailto:" + CONTACT + "?subject=" + encodeURIComponent("{{APP_NAME}}: soru / öneri") + "&body=" + encodeURIComponent("\n\n\n---\n" + meta);
-    return `<div class="set"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var?</p><a class="btn" href="${href}">✉️ E-posta yaz</a></div>`;
+    return `<div class="set"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var?</p><a class="btn" href="${href}">💬 Bize ulaşın</a></div>`;
   }
-  return `<details class="set fbk anim" id="fbD"><summary><h3 style="display:inline">💬 Soru ve önerileriniz</h3></summary>
+  return `<details class="set fbk anim" id="fbD"><summary><div class="fbs"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var?</p><span class="btn">💬 Bize ulaşın</span></div></summary>
     ${fbSent ? `<p class="okt"><b>Teşekkürler!</b> Mesajın geliştiriciye ulaştı. Her mesaj okunur; düzeltmeler sonraki sürümlerde gelir.</p><button class="btn sm" id="fbMore">Yeni mesaj yaz</button>`
-    : `<p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var? Yaz, doğrudan geliştiriciye gitsin.</p>
-    <div class="pills small">${["Öneri", "Hata", "Soru", "Çeviri hatası"].map(k => `<button data-fbk="${k}" aria-pressed="${fbKind === k}">${k}</button>`).join("")}</div>
+    : `    <div class="pills small">${["Öneri", "Hata", "Soru", "Çeviri hatası"].map(k => `<button data-fbk="${k}" aria-pressed="${fbKind === k}">${k}</button>`).join("")}</div>
     <textarea id="fbT" rows="5" maxlength="1500" placeholder="Mesajını buraya yaz…" aria-label="Mesaj"></textarea>
     <div class="fbrow"><small class="mut" id="fbN">0/1500</small><button class="btn primary" id="fbSend" disabled>Gönder</button></div>
     <p class="note mut">Adını, telefonunu, adresini ya da e-postanı yazma; mesajın isimsiz gönderilir. Bu yüzden cevap veremiyoruz. Mesajla birlikte yalnızca uygulama sürümü ve dil ayarı gider.</p>`}</details>`;
@@ -1742,17 +1741,21 @@ function unlockNext() {
 }
 function unlockCard() {
   const u = unlockNext(); if (!u) return "";
-  return `<details class="unlock"><summary><span>🔓 <b>Yeni açıldı:</b> ${esc(u.title)}</span><button class="btn primary sm" id="unGo" data-kind="${u.kind}" data-k="${u.k}">${u.kind === "t" ? "Aç" : "Başla"}</button></summary><p>${esc(u.msg)}</p><div class="row"><button class="btn sm" id="unLater" data-kind="${u.kind}" data-k="${u.k}">Sonra</button></div></details>`;
+  const go = u.kind === "t" ? "Metni aç" : "Derse başla";
+  return `<details class="unlock"><summary><span>🔓 <b>Yeni açıldı:</b> ${esc(u.title)}</span><button class="btn primary sm ung" data-ungo data-kind="${u.kind}" data-k="${u.k}">Aç</button></summary><p>${esc(u.msg)}</p><div class="row"><button class="btn primary" data-ungo data-kind="${u.kind}" data-k="${u.k}">${go}</button><button class="btn" id="unLater" data-kind="${u.kind}" data-k="${u.k}">Sonra</button></div></details>`;
 }
 function bindUnlock() {
   const mark = b => { const ann = S.ann = S.ann || { t: [], l: [] }; const k = +b.dataset.k; if (b.dataset.kind === "t") ann.t.push(k); else ann.l.push(LESSONS[k].id); save(); return k; };
-  const g = $("#unGo"); if (g) g.onclick = e => { e.preventDefault(); const k = mark(g); goPv(g.dataset.kind === "t" ? { mode: "text", k, hide: false } : { mode: "lesson", k }); };
+  app.querySelectorAll("[data-ungo]").forEach(g => g.onclick = e => { e.preventDefault(); e.stopPropagation(); const k = mark(g); goPv(g.dataset.kind === "t" ? { mode: "text", k, hide: false } : { mode: "lesson", k }); });
   const l = $("#unLater"); if (l) l.onclick = () => { mark(l); render(); };
 }
 function textList() {
   let nReady = 0;
   const row = (o, k) => { const r = textReady(o); if (r.ready) nReady++; return `<button class="vrow" data-x="${k}"><div><div class="m">${esc(o.t)} ${readyBadge(r, "Okumaya hazır")}</div><div class="t">${esc(o.ref)} · ${r.t ? `bildiğin ${r.k}/${r.t} kelime` : "kelime kelime"}${S.tb && S.tb[k] !== undefined ? " · en iyi " + S.tb[k] : ""}</div></div><span class="ar" lang="ar" style="font-size:1.25rem">${o.v[0][1].slice(0, 2).map(x => x[0]).join(" ")}…</span></button>`; };
-  const ayet = TXV.map(k => TX[k].k === "a" ? row(TX[k], k) : "").join(""), hadis = TXV.map(k => TX[k].k === "h" ? row(TX[k], k) : "").join("");
+  // Okumaya hazır metinler üstte (kendi aralarında ve diğerleri özgün sırasıyla)
+  const RD = {}; for (const k of TXV) RD[k] = textReady(TX[k]).ready ? 0 : 1;
+  const ord = kind => TXV.filter(k => TX[k].k === kind).sort((x, y) => RD[x] - RD[y]).map(k => row(TX[k], k)).join("");
+  const ayet = ord("a"), hadis = ord("h");
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button></div><h2>Ayet ve hadisler</h2>
   <p class="sub">Meşhur ayet ve hadislerden seçmeler, kelime kelime anlamlarıyla. Metne dokunarak anlamları gör, sonra alıştırmayla pekiştir. Türkçe meal ve çeviriler QuranEnc.com ve HadeethEnc.com’dan aynen alınmıştır; yanında sadeleştirilmiş anlatım da vardır.</p>
   <p class="note">${nReady ? `<b>${nReady} metin okumaya hazır</b>: kelimelerinin çoğunu biliyorsun.` : "Henüz okumaya hazır metin yok."} Diğerlerini de açıp okuyabilirsin; metin sayfasındaki düğmeyle eksik kelimeleri Çalış’ta öne alırsın.</p>
