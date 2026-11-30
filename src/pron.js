@@ -86,7 +86,7 @@ function pronPage(k) {
 }
 // Sözlükte sesle arama: cihaz içi tanıma hazırsa arama kutusunun yanında mikrofon düğmesi
 async function dictVoice() {
-  const q = $("#dq"); if (!q) return;
+  const q = $("#dq") || $("#trq"); if (!q) return;
   try { const alts = await srListen(); if (alts[0]) { q.value = alts[0]; q.dispatchEvent(new Event("input")); } else toast("Anlaşılamadı; tekrar dene."); }
   catch (e) { toast(e === "not-allowed" ? "Mikrofon izni verilmedi." : "Konuşma tanınamadı."); }
 }

@@ -50,7 +50,7 @@ test("cihaz içi tanıma varsa: söylenen kelime doğru ya da çiftin ötekisi o
   assert.match(a.$("#srOut").textContent, /öteki kelimesi/);
   a.ev(`location.hash = "#ceviri"; route();`); await tick();
   a.window.__say = "كتاب"; a.click("#dqMic"); await tick(); await tick();
-  assert.equal(a.ev("dictQ"), "كتاب");
+  assert.equal(a.ev("trQ"), "كتاب");
   assert.deepEqual(a.errors, []);
   a.close();
 });

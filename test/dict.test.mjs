@@ -57,18 +57,17 @@ test("gizli kelimeler sözlükte yok", () => {
   assert.equal(a.ev("dictIds().length"), 11719 - 65);
 });
 
-test("sözlük ekranı: ara, kartı aç, öğrenmeye ekle", () => {
-  a.ev(`trQ = dictQ = ""; location.hash = "#ceviri"; route();`);
+test("çeviri ekranı: kelime ara, karşılıkları gör, öğrenmeye ekle", () => {
+  a.ev(`trQ = ""; trSrc = "auto"; location.hash = "#ceviri"; route();`);
   assert.match(a.text(), /Çeviri/);
-  const q = a.$("#dq");
+  assert.equal(a.$(".list details"), null, "açılışta kelime listesi görünmemeli");
+  const q = a.$("#trq");
   q.value = "kitap"; q.dispatchEvent(new a.window.Event("input"));
-  const first = a.$(".list details");
-  assert.ok(first, "sonuç yok");
-  first.open = true; first.dispatchEvent(new a.window.Event("toggle"));
-  assert.ok(first.querySelector(".det"), "kart açılmadı");
-  const id = +first.dataset.i;
-  const add = first.querySelector('[data-dact="learn"]');
+  assert.equal(a.$$(".trout").length, 2, "diğer iki dil");
+  assert.match(a.$(".trout").textContent, /كِتَاب/);
+  const add = a.$("[data-trl]");
   assert.ok(add);
+  const id = +add.dataset.trl;
   a.click(add);
   assert.equal(a.ev("S.prio[0]"), id);
   assert.equal(a.ev("nextNewId()"), id);

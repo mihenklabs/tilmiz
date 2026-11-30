@@ -16,7 +16,12 @@ test("Çalış: plan hep açık, kelime sayıları yok; Hızlı başla ve madde 
   const a = openApp({ state: { v: 1, welcomed: true } });
   assert.match(a.text(), /Bugünün planı/);
   assert.doesNotMatch(a.text(), /iyi biliyorum|Bu hafta/);
-  a.click("#quick"); a.click('[data-pi="2"]');
+  a.click('[data-pi="2"]'); a.go("calis");
+  a.click("#quick");
+  // antrenman başlayınca plan gizlenir, sekmeden çıkıp dönünce geri gelir
+  assert.equal(a.$("#planD"), null);
+  a.go("gelisim"); a.go("calis");
+  assert.ok(a.$("#planD"));
   assert.deepEqual(a.errors, []);
   a.close();
 });
@@ -45,14 +50,16 @@ test("Kelimelerim: dört yıldız sekmesi, sözlük sekmesi yok", () => {
 
 test("çeviri: kelime ve cümle, üç dil", () => {
   const a = openApp({ state: { v: 1, welcomed: true }, hash: "ceviri" });
-  const q = a.$("#dq");
-  q.value = "kitap"; q.dispatchEvent(new a.window.Event("input"));
-  assert.ok(a.$(".list details"), "kelime sonucu yok");
-  const q2 = a.$("#dq");
-  q2.value = "büyük kitap"; q2.dispatchEvent(new a.window.Event("input"));
-  assert.ok(a.$(".trtab"), "cümle tablosu yok");
-  assert.match(a.text(), /Türkçe algılandı/);
-  assert.equal(a.$$(".trtab tbody tr").length, 2);
+  const q = a.$("#trq");
+  q.value = "Ben her gün kitap okuyorum"; q.dispatchEvent(new a.window.Event("input"));
+  assert.match(a.text(), /Algıla: Türkçe/);
+  const outs = a.$$(".trout").map(o => o.textContent);
+  assert.equal(outs.length, 2);
+  assert.match(outs[0], /أَنَا/); assert.match(outs[0], /كِتَاب/);
+  assert.match(outs[1], /book/);
+  const q2 = a.$("#trq");
+  q2.value = "أنا أقرأ كتابا"; q2.dispatchEvent(new a.window.Event("input"));
+  assert.match(a.$$(".trout")[0].textContent, /ben okumak kitap/);
   assert.deepEqual(a.errors, []);
   a.close();
 });
