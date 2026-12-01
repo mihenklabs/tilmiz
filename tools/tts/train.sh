@@ -17,6 +17,7 @@ ROOT=${ROOT:-/d/tts-egitim}
 PY="$ROOT/venv/Scripts/python.exe"
 BATCH=${BATCH:-6}
 EPOCHS=${EPOCHS:-400}
+EVERY=${EVERY:-1}  # kaç turda bir son.ckpt (çökme olursa en fazla bu kadar tur kaybolur)
 CSV=${CSV:-$ROOT/data/metadata-8s.csv}  # 8 sn üstü 52 klip 4 GB GPU'da bellek taşırıyor (tools/tts/clartts_prep.py sonrası süzülür)
 export PYTHONIOENCODING=utf-8
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
@@ -41,7 +42,7 @@ ARGS=(
 )
 if [ "${RESUME:-0}" = "1" ]; then
   CK="$ROOT/out/ckpt/son.ckpt"
-  exec "$PY" tools/tts/train_run.py --ckpt-dir "$ROOT/out/ckpt" --every 5 fit "${ARGS[@]}" --ckpt_path "$CK"
+  exec "$PY" tools/tts/train_run.py --ckpt-dir "$ROOT/out/ckpt" --every "${EVERY:-1}" fit "${ARGS[@]}" --ckpt_path "$CK"
 else
-  exec "$PY" tools/tts/train_run.py --ckpt-dir "$ROOT/out/ckpt" --every 5 fit "${ARGS[@]}" --model.warmstart_ckpt "$ROOT/base/lj-med_1000.sd.ckpt"
+  exec "$PY" tools/tts/train_run.py --ckpt-dir "$ROOT/out/ckpt" --every "${EVERY:-1}" fit "${ARGS[@]}" --model.warmstart_ckpt "$ROOT/base/lj-med_1000.sd.ckpt"
 fi
