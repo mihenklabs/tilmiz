@@ -20,7 +20,8 @@ EPOCHS=${EPOCHS:-400}
 EVERY=${EVERY:-1}  # kaç turda bir son.ckpt (çökme olursa en fazla bu kadar tur kaybolur)
 CSV=${CSV:-$ROOT/data/metadata-8s.csv}  # 8 sn üstü 52 klip 4 GB GPU'da bellek taşırıyor (tools/tts/clartts_prep.py sonrası süzülür)
 export PYTHONIOENCODING=utf-8
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# Windows'ta expandable_segments desteklenmez; parçalanmayı azaltmak için büyük blokları bölme ve erken çöp toplama
+export PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-max_split_size_mb:128,garbage_collection_threshold:0.7}
 ARGS=(
   --data.voice_name ar_tilmiz-medium
   --data.csv_path "$CSV"
@@ -39,6 +40,7 @@ ARGS=(
   --trainer.max_epochs "$EPOCHS"
   --trainer.check_val_every_n_epoch 5
   --trainer.default_root_dir "$ROOT/out"
+  --seed_everything "${SEED:-0}"  # train_loop.sh her denemede farklı verir: çökmeden sonra veri sırası değişsin
 )
 if [ "${RESUME:-0}" = "1" ]; then
   CK="$ROOT/out/ckpt/son.ckpt"

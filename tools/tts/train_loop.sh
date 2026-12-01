@@ -8,7 +8,7 @@ LOG="$ROOT/train.log"
 for i in $(seq 1 30); do
   [ -f "$ROOT/STOP" ] && { echo "STOP dosyası var, çıkılıyor" >> "$ROOT/loop.log"; exit 0; }
   echo "$(date '+%d.%m %H:%M') deneme $i başladı" >> "$ROOT/loop.log"
-  RESUME=1 bash tools/tts/train.sh > "$LOG" 2>&1 && { echo "$(date '+%d.%m %H:%M') bitti" >> "$ROOT/loop.log"; exit 0; }
+  SEED=$((RANDOM + i)) RESUME=1 bash tools/tts/train.sh > "$LOG" 2>&1 && { echo "$(date '+%d.%m %H:%M') bitti" >> "$ROOT/loop.log"; exit 0; }
   echo "$(date '+%d.%m %H:%M') çöktü: $(tr '\r' '\n' < "$LOG" | grep -a 'Error' | tail -1 | cut -c1-120)" >> "$ROOT/loop.log"
   sleep 60
 done

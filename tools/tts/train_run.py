@@ -11,7 +11,19 @@ Devam: ... fit ... --ckpt_path DİZİN/son.ckpt  (başlangıç modeli yeniden y�
 import argparse
 import sys
 
-from lightning.pytorch.callbacks import ModelCheckpoint
+from lightning.pytorch.callbacks import Callback, ModelCheckpoint
+
+
+class FreeCache(Callback):
+    """4 GB GPU'da bellek parçalanmasına karşı (Windows'ta expandable_segments yok): ara ara önbelleği boşalt."""
+    def on_train_batch_end(self, trainer, *args):
+        if trainer.global_step % 100 == 0:
+            import torch
+            torch.cuda.empty_cache()
+
+    def on_train_epoch_end(self, trainer, *args):
+        import torch
+        torch.cuda.empty_cache()
 
 import piper.train.__main__ as piper_main
 
@@ -23,8 +35,10 @@ if __name__ == "__main__":
     a, rest = ap.parse_known_args()
 
     piper_main._DEFAULT_CALLBACKS[:] = [
+        # save_on_train_epoch_end: doğrulama yalnızca 5 turda bir çalıştığı için kayıt her eğitim turunun sonunda yapılsın
         ModelCheckpoint(dirpath=a.ckpt_dir, filename="son", monitor=None, save_top_k=1,
-                        every_n_epochs=a.every, enable_version_counter=False),
+                        every_n_epochs=a.every, enable_version_counter=False, save_on_train_epoch_end=True),
+        FreeCache(),
     ]
     if "--ckpt_path" in rest:
         # Devam ederken kontrol noktasının hparams'ındaki warmstart_ckpt yeniden uygulanmasın: Lightning ağırlıkları
