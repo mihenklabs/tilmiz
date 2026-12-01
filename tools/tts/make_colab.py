@@ -56,7 +56,7 @@ print(sorted(os.listdir(f"{DRIVE}/ckpt")))
 
 code("""
 #@title 3) Kurulum (piper-tts 1.8.0 eğitim paketi + Tilmiz betikleri)
-!pip -q install "piper-tts[train]==1.8.0" numba pyarrow
+!pip -q install "piper-tts[train]==1.8.0" numba pyarrow onnx onnxscript  # onnxscript: yeni torch ONNX dışa aktarımı için
 !rm -rf /content/tilmiz && git clone -q --depth 1 https://github.com/mihenklabs/tilmiz /content/tilmiz
 !python /content/tilmiz/tools/tts/patch_mas.py
 """)
@@ -114,7 +114,12 @@ import os, glob, shutil, numpy as np
 from IPython.display import Audio, display
 CK = f"{DRIVE}/ckpt/son.ckpt"
 ONNX = f"{W}/ar_tilmiz-medium.onnx"
-!python -m piper.train.export_onnx --checkpoint {CK} --output-file {ONNX}
+# Yeni torch'ta varsayılan (dynamo) ONNX dışa aktarımı bu modelde hata veriyor: eski dışa aktarıcıyla çevir
+import torch, runpy, sys
+_e = torch.onnx.export
+torch.onnx.export = lambda *a, **k: _e(*a, **{**k, "dynamo": False})
+sys.argv = ["export_onnx", "--checkpoint", CK, "--output-file", ONNX]
+runpy.run_module("piper.train.export_onnx", run_name="__main__")
 shutil.copy(f"{DRIVE}/out/ar_tilmiz-medium.onnx.json", ONNX + ".json")
 import torch; print("tur:", torch.load(CK, map_location="cpu", weights_only=False)["epoch"])
 from piper import PiperVoice, SynthesisConfig
