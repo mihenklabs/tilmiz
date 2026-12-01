@@ -87,7 +87,24 @@ export function buildSite(out = r("dist/site"), p = loadParts()) {
     })
     .catch(function () { msg("Veriler yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile."); });
 })();
-if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+// Güncelleme: uygulama öne gelince ve yarım saatte bir yeni sürüm aranır. Yeni service worker devralınca
+// uygulama arka plandaysa öne gelince sessizce yenilenir; açıksa üstte "Yeni sürüm hazır" düğmesi çıkar (window.__swUpdate).
+if ("serviceWorker" in navigator) {
+  var swHad = !!navigator.serviceWorker.controller, swNew = false;
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").then(function (reg) {
+      var up = function () { reg.update().catch(function () {}); };
+      document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") { if (swNew) location.reload(); else up(); } });
+      setInterval(up, 30 * 60e3);
+    }).catch(function () {});
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!swHad) { swHad = true; return; } // ilk kurulum: yenilemeye gerek yok
+    swNew = true;
+    if (document.visibilityState !== "visible") return; // öne gelince yenilenir
+    if (window.__swUpdate) window.__swUpdate(); else location.reload();
+  });
+}
 </script>
 `;
   const preload = Object.entries(dataUrls).filter(([k]) => !LAZY.includes(k)).map(([, u]) => u).map(u => `<link rel="preload" href="${u}" as="fetch" crossorigin="anonymous">\n`).join("")

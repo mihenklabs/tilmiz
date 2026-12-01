@@ -421,3 +421,6 @@ details.unlock .row .btn{flex:1}
 .fbk>summary{list-style:none;cursor:pointer}.fbk>summary::-webkit-details-marker{display:none}
 .fbs h3{margin:0 0 4px}.fbs p{margin:0 0 10px}.fbs .btn{display:inline-flex;flex:none}
 .fbk[open] .fbs .btn,.fbk[open] .fbs p{display:none}
+/* Yeni sürüm şeridi */
+.upbar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:40;max-width:480px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--lapis);color:var(--lapis-ink);border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:tin .25s ease-out}
+.upbar .btn{flex:none}

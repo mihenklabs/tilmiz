@@ -2262,6 +2262,15 @@ app.addEventListener("click", e => {
   slideD(d, false);
 });
 
+// Yeni sürüm hazır (service worker değişti, uygulama açıkken): üstte küçük bir şerit; dokununca yenilenir, ilerleme kayıtlı kalır
+window.__swUpdate = () => {
+  if (document.querySelector(".upbar")) return;
+  const b = document.createElement("div"); b.className = "upbar"; b.setAttribute("role", "status");
+  b.innerHTML = `<span>✨ Yeni sürüm hazır</span><button class="btn primary sm">Güncelle</button>`;
+  b.querySelector("button").onclick = () => { try { save(); } catch (e) {} location.reload(); };
+  document.body.appendChild(b);
+};
+
 // ---------- router ----------
 let hasGesture = false;
 document.addEventListener("pointerdown", () => { hasGesture = true; }, { once: true, capture: true });
