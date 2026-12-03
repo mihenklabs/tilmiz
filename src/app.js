@@ -44,7 +44,7 @@ function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add
 
 // ---------- state ----------
 const KEY = "elifba-kelime-v1";
-const DEF = () => ({ v: 1, t: 0, next: 0, p: {}, flag: {}, set: { daily: 10, dir: "mix", auto: true, okSec: 2, badSec: 4, cjT: "mix", cjP: "basic", cjK: "form", hk: "on", lmix: true, triM: "mix", voice: "auto", vrate: 0.85, goal: 100, fx: true, rem: "auto", remT: "19:00", qS: "21:00", qE: "08:00", remStreak: true }, prio: [], cj: { r: 0, w: 0, s: {} }, sp: { r: 0, w: 0 }, log: {}, gr: {}, md: {}, ds: {}, tb: {}, place: null, cm: {}, welcomed: 0, day: { d: "", n: 0, r: 0, bonus: 0 }, streak: { last: "", c: 0 } });
+const DEF = () => ({ v: 1, t: 0, next: 0, p: {}, flag: {}, set: { seq: true, daily: 10, dir: "mix", auto: true, okSec: 2, badSec: 4, cjT: "mix", cjP: "basic", cjK: "form", hk: "on", lmix: true, triM: "mix", voice: "auto", vrate: 0.85, goal: 100, fx: true, rem: "auto", remT: "19:00", qS: "21:00", qE: "08:00", remStreak: true }, prio: [], cj: { r: 0, w: 0, s: {} }, sp: { r: 0, w: 0 }, log: {}, gr: {}, md: {}, ds: {}, tb: {}, place: null, cm: {}, welcomed: 0, day: { d: "", n: 0, r: 0, bonus: 0 }, streak: { last: "", c: 0 } });
 function normalize(o) { const d = DEF(); o = o && typeof o === "object" ? o : {}; return Object.assign(d, o, { set: Object.assign(d.set, o.set || {}), day: Object.assign(d.day, o.day || {}), streak: Object.assign(d.streak, o.streak || {}), p: o.p || {}, flag: o.flag || {}, prio: o.prio || [], cj: Object.assign({ r: 0, w: 0, s: {} }, o.cj || {}), sp: Object.assign({ r: 0, w: 0 }, o.sp || {}), log: o.log || {}, gr: o.gr || {}, md: o.md || {}, ds: o.ds || {}, tb: o.tb || {}, place: o.place || null, cm: o.cm || {} }); }
 let S = DEF();
 try { const raw = localStorage.getItem(KEY); if (raw) S = normalize(JSON.parse(raw)); } catch (e) {}
@@ -185,9 +185,9 @@ function markStudy() {
 }
 function streakNow() { const y = new Date(); y.setDate(y.getDate() - 1); return (S.streak.last === dayStr() || S.streak.last === dayStr(y)) ? S.streak.c : 0; }
 function nextNewId() { while (S.prio.length && (S.p[S.prio[0]] || OFF(S.prio[0]))) S.prio.shift(); if (S.prio.length) return S.prio[0]; for (let q = 0; q < N; q++) { const i = ORDER[q]; if (!S.p[i] && !OFF(i)) return i; } return null; }
-// Zayıf (1★) kelime çok birikince o gün yeni kelime verilmez; önce tekrarla 2★'a çıkarılır
+// Zayıf (1★ ve 2★) kelime çok birikince o gün yeni kelime verilmez; önce tekrarla 3★'a çıkarılır
 const WEAK_MAX = 50;
-const weakCount = () => { let n = 0; for (const k in S.p) if (!OFF(k) && STAR(S.p[k][0]) === 1) n++; return n; };
+const weakCount = () => { let n = 0; for (const k in S.p) if (!OFF(k) && STAR(S.p[k][0]) <= 2) n++; return n; };
 const newGate = () => weakCount() >= WEAK_MAX;
 const newLimit = () => newGate() ? 0 : S.set.daily + S.day.bonus;
 let drillStar = 0; // Kelimelerim'den "bu yıldızdaki kelimeleri çalış"
@@ -419,7 +419,7 @@ function lists() {
   <p class="sub">Bildikçe kelime bir yıldız yükselir ve daha seyrek sorulur; bilemezsen bir yıldız düşer. ${stars(+listTab, +listTab)} kelimeler ${STAR_TXT[+listTab]} sorulur.</p>
   ${seg}
   ${all.length ? `<button class="btn primary drillgo" id="drillGo">${stars(+listTab, +listTab)} ${fmt(all.length)} kelimeyi çalış</button>` : ""}
-  ${+listTab === 1 && newGate() ? `<p class="note gate">1 yıldızlı kelimen ${fmt(all.length)}: ${WEAK_MAX}'nin altına inene kadar yeni kelime verilmiyor, önce bunları pekiştir.</p>` : ""}
+  ${+listTab <= 2 && newGate() ? `<p class="note gate">1 ve 2 yıldızlı kelimen ${fmt(weakCount())}: ${WEAK_MAX}'nin altına inene kadar yeni kelime verilmiyor, önce bunları pekiştir.</p>` : ""}
   ${all.length ? `<input class="search" id="q" type="search" placeholder="Türkçe ya da Arapça ara" value="${esc(listQ)}" aria-label="Listede ara">` : ""}
   <div class="list">${ids.length ? ids.slice(0, listShown).map(i => {
     const w = W[i], s = S.p[i];
@@ -682,8 +682,9 @@ function settings() {
     <p style="margin:0 0 6px;color:var(--ink)">Yanlış cevapta</p><div class="pills">${[0, 3, 4, 6].map(n => pill("badSec", n, n ? n + " sn" : "Kapalı")).join("")}</div></div>
   ${dgs && tipItems.length ? `<div class="set support"><h3>Destek ol</h3><p>{{APP_NAME}} reklamsız ve ücretsiz. Beğendiysen küçük bir destekle geliştirilmesine katkıda bulunabilirsin. Destekler yalnızca teşekkür amaçlıdır, uygulamada hiçbir şeyi değiştirmez.${S.tips ? ` <b>Desteğin için teşekkürler! 🌙</b>` : ""}</p>
     ${gate ? `<div class="gate"><p><b>Ebeveyn onayı:</b> Ödemeye geçmeden önce bir yetişkin şu soruyu cevaplasın.</p><p class="gq">${gate.a} × ${gate.b} = ?</p><div class="row"><input id="gIn" inputmode="numeric" aria-label="Cevap"><button class="btn primary sm" id="gOk">Onayla</button><button class="btn sm" id="gNo">Vazgeç</button></div></div>` : `<div class="tips">${tipItems.map(d => `<button class="btn tip" data-tip="${esc(d.itemId)}"><span>${esc(TIP_LABEL[d.itemId] || d.title)}</span><b>${esc(fmtPrice(d.price))}</b></button>`).join("")}</div>`}</div>` : ""}
-  <div class="set"><h3>Seviye tespit sınavı</h3><p>Arapça biliyorsan seviyeni ölç. Sınav ilerlemeni silmez; yalnızca bildiğin kelimeleri ekler.</p>
-    <div class="row"><button class="btn" id="setTest">Sınava gir</button></div></div>
+  <div class="set"><h3>Seviye tespit sınavı</h3><p>Arapça biliyorsan seviyeni ölç. Sınav ilerlemeni silmez; yalnızca bildiğin kelimeleri ekler. Dil bilgisi seviyene kadar olan dersler kilitsiz açılır.</p>
+    <div class="row"><button class="btn" id="setTest">Sınava gir</button></div>
+    <p style="margin:12px 0 6px;color:var(--ink)">Dil bilgisi dersleri sırayla açılsın</p><p class="note mut">Açıkken yeni dersten önce eski derslerin tekrarı istenir. Kilitli bir derse dokunup tek tek de açabilirsin.</p><div class="pills">${pill("seq", true, "Açık")}${pill("seq", false, "Kapalı")}</div></div>
   <div class="set"><h3>Yedekle ve geri yükle</h3><p>İlerlemenin bir kopyasını al. Telefon değiştirdiğinde ya da uygulamayı yeniden yüklediğinde bu yedekle kaldığın yerden devam edersin.</p>
     <div class="row"><button class="btn" id="bkSave">${IN_CLAUDE ? "Yedeği kopyala" : "Yedek dosyası indir"}</button><button class="btn" id="bkLoad">Yedekten yükle</button></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
@@ -705,7 +706,7 @@ function settings() {
   <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, XP, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
     const k = b.dataset.k; let v = b.dataset.v;
-    S.set[k] = ["daily", "okSec", "badSec", "vrate", "goal"].includes(k) ? +v : (k === "auto" || k === "lmix" || k === "fx" || k === "hap" || k === "remStreak") ? v === "true" : v;
+    S.set[k] = ["daily", "okSec", "badSec", "vrate", "goal"].includes(k) ? +v : (k === "auto" || k === "lmix" || k === "fx" || k === "hap" || k === "seq" || k === "remStreak") ? v === "true" : v;
     save(); if (cur && cur.type !== "intro") cur = null; if (/^rem|goal/.test(k)) schedulePlan(); settings();
   });
   bindRemCard();
@@ -804,11 +805,8 @@ const SK_KIND = { les: "Dil bilgisi", tx: "Ayet ve hadis", dl: "Konuşma", pr: "
 function skMigrate() { // eski en iyi skorlardan başlangıç durumu: geçilmiş olanlar 1★, tekrarı bugün
   if (S.skv) return; S.sk = S.sk || {}; const nm = nowMin();
   const seed = (id, sc, need) => { if (!S.sk[id] && sc !== undefined && sc >= need) S.sk[id] = [1, nm, 1, 0, sc]; };
-  for (const L of LESSONS) seed("les:" + L.id, S.gr[L.id], 6);
   for (const k in S.tb || {}) seed("tx:" + k, 1, 0);
   for (const k in S.dl || {}) seed("dl:" + k, S.dl[k], 5);
-  for (const k in S.pr || {}) seed("pr:" + k, S.pr[k], 6);
-  for (const k in S.alf || {}) seed("alf:" + k, S.alf[k], 6);
   S.skv = 1;
 }
 const skill = id => (S.sk || {})[id];
@@ -820,18 +818,83 @@ function skGrade(id, score, total) {
   if (pass) { if (due) s[0] = Math.min(6, s[0] + 1); s[2]++; } else { if (s[0] > 1) s[0]--; s[3]++; }
   s[1] = s[0] ? nm + (pass ? SK_INT[s[0]] : 1440) : 0; s[4] = score; S.sk[id] = s; return pass;
 }
-function skDue() { const nm = nowMin(); return Object.keys(S.sk || {}).filter(id => S.sk[id][0] > 0 && S.sk[id][1] <= nm && skOpen(id)).sort((a, b) => S.sk[a][1] - S.sk[b][1]); }
-function skName(id) { const [t, k] = id.split(":"); if (t === "les") { const L = LESSONS.find(x => x.id === k); return L ? L.t : k; } if (t === "tx") return TX[+k] ? TX[+k].t : k; if (t === "dl") return DLG[+k] ? DLG[+k][0] : k; if (t === "pr") { const c = typeof PRON !== "undefined" && PRON.find(x => x.id === k); return c ? pronTitle(c) : k; } if (t === "alf") return (typeof ALF_NAME !== "undefined" && ALF_NAME[k]) || k; return id; }
+function skDue() { return skillList().filter(x => x.due).sort((a, b) => a.dueAt - b.dueAt).map(x => x.id); }
+function skName(id) { const [t, k] = id.split(":"); if (t === "les") { const L = LESSONS.find(x => x.id === k); return L ? L.t : k; } if (t === "tx") return TX[+k] ? TX[+k].t : k; if (t === "dl") return DLG[+k] ? DLG[+k][0] : k; if (t === "pr") { const c = typeof PRON !== "undefined" && PRON.find(x => x.id === k); return c ? pronTitle(c) : k; } if (t === "alf") return (typeof ALF_NAME !== "undefined" && ALF_NAME[k]) || k; if (t === "cj") return W[+k] ? W[+k][0] + " · " + firstM(+k) : k; return id; }
 function skOpen(id) { const [t, k] = id.split(":"); return t === "les" ? LESSONS.some(x => x.id === k) : t === "tx" ? !!TX[+k] : t === "dl" ? !!DLG[+k] : t === "pr" ? typeof PRON !== "undefined" && PRON.some(x => x.id === k) : t === "alf"; }
-function skGo(id) { const [t, k] = id.split(":"); if (t === "les") goPv({ mode: "lesson", k: LESSONS.findIndex(x => x.id === k) }); else if (t === "tx") goPv({ mode: "text", k: +k, hide: false }); else if (t === "dl") goPv({ mode: "dlg", k: +k }); else if (t === "pr") goPv({ mode: "pronx", k: PRON.findIndex(x => x.id === k) }); else goPv({ mode: "alf" }); }
-const skBadge = id => { const b = skBox(id); if (!b) return ""; const s = skill(id); return ` ${stars(skStar(b))}${s[1] <= nowMin() ? ' <span class="pill due">tekrar</span>' : ""}`; };
+function skGo(id) { const [t, k] = id.split(":"); if (t === "les") goPv({ mode: "lesson", k: LESSONS.findIndex(x => x.id === k) }); else if (t === "tx") goPv({ mode: "text", k: +k, hide: false }); else if (t === "dl") goPv({ mode: "dlg", k: +k }); else if (t === "pr") goPv({ mode: "pronx", k: PRON.findIndex(x => x.id === k) }); else if (t === "cj") { cjFocus = +k; cq = null; goPv({ mode: "conj" }); } else goPv({ mode: "alf" }); }
+const skBadge = id => { const [t] = id.split(":"); if (t === "tx" || t === "dl") { const b = skBox(id); if (!b) return ""; const s = skill(id); return ` ${stars(skStar(b))}${s[1] <= nowMin() ? ' <span class="pill due">tekrar</span>' : ""}`; }
+  const st = itStats(id + ":"); return st.n ? ` ${stars(st.star)}${st.due ? ' <span class="pill due">tekrar</span>' : ""}` : ""; };
+// ---------- Öğe yıldızları (Dersler sekmesi): dil bilgisi derslerindeki her kelime/form, her fiil çekimi,
+// her telaffuz kelimesi ve her Elifbâ harfi/hecesi ayrı izlenir (S.it, kelime kartlarıyla aynı kutu ve aralıklar).
+// Ders/bölüm yıldızı öğelerinin ortalamasıdır. Kelime listesiyle karışmaz.
+const stripT = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+function qKey(q) { const ok = q.opts && q.opts.find(o => o.ok); return bare(stripT(q.key || q.say || q.sayFirst || (ok && ok.h) || (q.answer && q.answer.join(" ")) || "")).slice(0, 80); }
+const itRec = k => (S.it || {})[k];
+function itGrade(key, ok) {
+  S.it = S.it || {}; const nm = nowMin(), s = S.it[key] || [0, 0, 0, 0];
+  const earlyRev = s[0] >= 3 && s[1] > nm && nm - (s[1] - INT[s[0]]) < INT[s[0]] * 0.5;
+  if (ok) { if (!earlyRev) s[0] = Math.min(8, s[0] + 1); s[2]++; if (!earlyRev) s[1] = nm + (s[0] >= 3 ? Math.round(INT[s[0]] * (0.9 + Math.random() * 0.2)) : INT[s[0]]); }
+  else { const st = STAR(Math.max(1, s[0])); s[0] = st <= 1 ? 1 : STAR_FIRST[st - 1]; s[3]++; s[1] = nm + 10; }
+  S.it[key] = s;
+}
+function itStats(prefix) {
+  const nm = nowMin(), c = [0, 0, 0, 0, 0]; let n = 0, sum = 0, due = 0, dueAt = Infinity, seen = 0;
+  for (const k in S.it || {}) { if (!k.startsWith(prefix)) continue; const s = S.it[k]; if (!s[0]) continue; n++; const st = STAR(s[0]); c[st]++; sum += st; if (s[1] <= nm) due++; if (s[1] < dueAt) dueAt = s[1]; if (s[2]) seen++; }
+  return { n, star: n ? Math.max(1, Math.floor(sum / n + 0.25)) : 0, c, due, dueAt, seen };
+}
+// Alıştırma soruları: birkaç aday soru üretilir, öğesi tekrarı gelmiş / zayıf / yeni olan seçilir
+function adaptiveGen(base, prefix) {
+  return () => {
+    const nm = nowMin(), st = itStats(prefix), allowNew = st.c[1] < 8, rk = (gq && gq.recentKeys) || [];
+    let best = null, bs = 1e9;
+    for (let i = 0; i < 12; i++) {
+      const q = base(); if (!q) continue; const k = qKey(q); const r = k ? itRec(prefix + k) : null;
+      let sc = !k ? 6 : !r || !r[0] ? (allowNew ? 2 : 5) : r[1] <= nm ? r[0] * 0.1 : 3 + r[0] * 0.2;
+      if (k && rk.includes(k)) sc += 10; sc += Math.random() * 0.5;
+      if (sc < bs) { bs = sc; best = q; } if (sc < 0.6) break;
+    }
+    return best;
+  };
+}
+function itSummary(prefix, title) {
+  const st = itStats(prefix); if (!st.n) return "";
+  const ks = Object.keys(S.it).filter(k => k.startsWith(prefix) && S.it[k][0]).sort((a, b) => S.it[a][0] - S.it[b][0]);
+  return `<details class="fold itsum"><summary><span class="fsum"><b>${title || "Bu bölümdeki öğelerin"} ${stars(st.star)}</b><small>${st.n} öğe · ${[1, 2, 3, 4].map(n => `${n}★ ${st.c[n]}`).join(" · ")}${st.due ? ` · <span class="hl">${st.due} tekrar zamanı</span>` : ""}</small></span></summary>
+    <div class="bchips">${ks.map(k => `<span class="bchip itc s${STAR(S.it[k][0])}" lang="ar">${esc(k.slice(prefix.length))} ${"★".repeat(STAR(S.it[k][0]))}</span>`).join("")}</div></details>`;
+}
+let cjFocus = 0; // Becerilerim'den belirli bir fiilin çekimlerini çalışmak için
+// Birleşik beceri listesi: dersler/telaffuz/Elifbâ/fiiller öğelerinden, ayet-hadis ve diyaloglar bölüm notundan
+function skillList() {
+  const out = [], nm = nowMin(), add = (id, name, kind, st) => { if (st.n) out.push({ id, name, kind, star: st.star, due: st.due > 0, dueAt: st.dueAt, n: st.n, c: st.c }); };
+  for (const L of LESSONS) add("les:" + L.id, L.t, "les", itStats("les:" + L.id + ":"));
+  if (typeof PRON !== "undefined") for (const c of PRON) add("pr:" + c.id, pronTitle(c), "pr", itStats("pr:" + c.id + ":"));
+  if (typeof ALF_EX !== "undefined") for (const k of ALF_EX) add("alf:" + k, (typeof ALF_NAME !== "undefined" && ALF_NAME[k]) || k, "alf", itStats("alf:" + k + ":"));
+  const verbs = new Set(Object.keys(S.it || {}).filter(k => k.startsWith("cj:")).map(k => k.split(":")[1]));
+  for (const v of verbs) if (W[+v]) add("cj:" + v, W[+v][0] + " · " + firstM(+v), "cj", itStats("cj:" + v + ":"));
+  for (const id in S.sk || {}) { const [t] = id.split(":"); if ((t === "tx" || t === "dl") && S.sk[id][0] > 0 && skOpen(id)) out.push({ id, name: skName(id), kind: t, star: skStar(S.sk[id][0]), due: S.sk[id][1] <= nm, dueAt: S.sk[id][1], n: 0 }); }
+  return out;
+}
+const LV_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const lvOf = L => L.lv || Object.keys(GLV).find(l => GLV[l].includes(L.id)) || "B1";
+const lesStarted = L => itStats("les:" + L.id + ":").n > 0;
+function lesUnlocked(L) {
+  if (S.set.seq === false || (S.unl || {})[L.id] || lesStarted(L)) return true;
+  const g = S.place && S.place.g; return !!g && LV_ORDER.includes(g) && LV_ORDER.indexOf(lvOf(L)) <= LV_ORDER.indexOf(g);
+}
+function lesUnlockAsk(L) {
+  const g = lesGate(); if (!g || lesUnlocked(L)) return true;
+  if (confirm(`Önerilen: ${g.why}.\n\nBu konuyu zaten biliyorsan “${L.t}” dersinin kilidini açabilirsin. Açılsın mı?`)) { S.unl = S.unl || {}; S.unl[L.id] = 1; save(); return true; }
+  if (g.L) { pv = { mode: "lesson", k: LESSONS.indexOf(g.L) }; practice(); window.scrollTo(0, 0); }
+  return false;
+}
 // Yeni dil bilgisi dersinden önce pekiştirme: tekrarı gelmiş ders varsa ya da 2 yıldıza ulaşmamış 3+ ders varsa yeni ders açılmaz
 function lesGate() {
-  const nm = nowMin(), st = LESSONS.filter(L => skBox("les:" + L.id) > 0);
-  const due = st.filter(L => skill("les:" + L.id)[1] <= nm);
-  if (due.length) return { why: due.length === 1 ? `“${due[0].t}” dersinin tekrar zamanı geldi` : `${due.length} dersin tekrar zamanı geldi`, L: due[0] };
-  const weak = st.filter(L => skStar(skBox("les:" + L.id)) < 2);
-  if (weak.length >= 3) return { why: `${weak.length} ders henüz 2 yıldıza çıkmadı; yarın tekrarlarını yapınca yeni ders açılır`, L: null };
+  if (S.set.seq === false) return null;
+  const st = LESSONS.filter(lesStarted).map(L => [L, itStats("les:" + L.id + ":")]);
+  const due = st.filter(([, x]) => x.due > 0);
+  if (due.length) return { why: due.length === 1 ? `“${due[0][0].t}” dersinde tekrar zamanı gelen öğeler var` : `${due.length} derste tekrar zamanı gelen öğeler var`, L: due[0][0] };
+  const weak = st.filter(([, x]) => x.star < 2);
+  if (weak.length >= 3) return { why: `${weak.length} dersin öğeleri henüz ortalama 2 yıldıza çıkmadı`, L: weak[0][0] };
   return null;
 }
 const verbPool = () => Object.keys(CJ).map(Number).filter(learned);
@@ -884,7 +947,7 @@ function practice() {
     if (skDue().length) { const id = skDue()[0]; nx = `<div class="nextc"><span>Pekiştirme zamanı · ${SK_KIND[id.split(":")[0]]}</span><b>${esc(skName(id))}</b><p>${skDue().length > 1 ? skDue().length + " bölümün" : "Bu bölümün"} tekrar zamanı geldi. Pekiştirdikçe yıldızları artar.</p><button class="btn primary" data-sk="${esc(id)}">Tekrar et</button></div>`; }
     else if (!alfDone() && learnedIds().length === 0) nx = `<div class="nextc"><span>Sıradaki adım</span><b>Elifbâ: Arap harfleri</b><p>Arapça okumayı yeni öğreniyorsan önce harfleri ve harekeleri öğren.</p><button class="btn primary" data-nx="alf">Başla</button></div>`;
     else if (lesGate()) nx = `<div class="nextc"><span>Pekiştirme</span><b>Yeni ders yarın</b><p>${esc(lesGate().why)}.</p></div>`;
-    else { const k = LESSONS.findIndex(L => !skBox("les:" + L.id) && lessonReady(L)); if (k >= 0) nx = `<div class="nextc"><span>Sıradaki ders${LESSONS[k].lv ? " · " + LESSONS[k].lv : ""}</span><b>${esc(LESSONS[k].t)}</b><p>Öğrendiğin kelimeler bu ders için yeterli.</p><button class="btn primary" data-nx="${k}">Derse başla</button></div>`; }
+    else { const k = LESSONS.findIndex(L => !lesStarted(L) && lessonReady(L)); if (k >= 0) nx = `<div class="nextc"><span>Sıradaki ders${LESSONS[k].lv ? " · " + LESSONS[k].lv : ""}</span><b>${esc(LESSONS[k].t)}</b><p>Öğrendiğin kelimeler bu ders için yeterli.</p><button class="btn primary" data-nx="${k}">Derse başla</button></div>`; }
     app.innerHTML = `<h2>Dersler</h2>
     <p class="sub">Arapçayı adım adım öğreten bölümler.</p>${nx}${B.les}${B.fiil}${B.pron}${B.alf}`;
     const sk = app.querySelector("[data-sk]"); if (sk) sk.onclick = () => skGo(sk.dataset.sk);
@@ -937,11 +1000,18 @@ function cjSlot(id, persons) {
   for (let i = 0; i < ok.length; i++) { r -= wts[i]; if (r <= 0) { a = ok[i]; break; } }
   return { t, a };
 }
-function makeCQ() {
+function makeCQ() { // önce tekrarı gelmiş / zayıf / yeni çekimler
+  let best = null, bs = 1e9; const nm = nowMin();
+  for (let i = 0; i < 10; i++) { const c = makeCQ1(cjFocus || null); if (!c) return null; const r = itRec("cj:" + c.id + ":" + c.t + c.a);
+    let sc = !r || !r[0] ? 2 : r[1] <= nm ? r[0] * 0.1 : 3 + r[0] * 0.2; if (cq && cq.id === c.id && cq.t === c.t && cq.a === c.a) sc += 10; sc += Math.random() * 0.5;
+    if (sc < bs) { bs = sc; best = c; } if (sc < 0.6) break; }
+  return best;
+}
+function makeCQ1(force) {
   const pool = verbPool(); if (pool.length < 3) return null;
   const persons = S.set.cjP === "all" ? [...Array(13).keys()] : BASIC;
-  let id = pool[Math.floor(Math.random() * pool.length)];
-  if (cq && cq.id === id && pool.length > 1) id = pool[(pool.indexOf(id) + 1) % pool.length];
+  let id = force && CJ[force] ? force : pool[Math.floor(Math.random() * pool.length)];
+  if (!force && cq && cq.id === id && pool.length > 1) id = pool[(pool.indexOf(id) + 1) % pool.length];
   const { t, a } = cjSlot(id, persons);
   const kind = S.set.cjK === "mix" ? (Math.random() < 0.5 ? "form" : "who") : S.set.cjK;
   const form = CJ[id][t === "p" ? 0 : 1][a];
@@ -962,7 +1032,8 @@ function conjDrill() {
   if (pool.length < 3) { app.innerHTML = needVerbs(pool); bindNeed(); return; }
   if (!cq) cq = makeCQ();
   const w = W[cq.id], pill = (k, v, l) => `<button data-k="${k}" data-v="${v}" aria-pressed="${S.set[k] === v}">${l}</button>`;
-  let h = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button><div class="streak">Doğru ${S.cj.r} · Yanlış ${S.cj.w}</div></div>
+  const cr = itRec("cj:" + cq.id + ":" + cq.t + cq.a);
+  let h = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button><div class="streak">${cr && cr[0] ? stars(STAR(cr[0])) : '<span class="pill ok">yeni</span>'} · Doğru ${S.cj.r} · Yanlış ${S.cj.w}</div></div>${cjFocus && W[cjFocus] ? `<div class="drillbar"><span>Yalnızca ${W[cjFocus][0]} çekimleri ${skBadge("cj:" + cjFocus)}</span><button class="linkbtn" id="cjEnd">Bitir</button></div>` : ""}
   <div class="pills small">${pill("cjT", "p", "Mazi")}${pill("cjT", "n", "Muzari")}${pill("cjT", "mix", "İkisi")}<span class="sep"></span>${pill("cjP", "basic", "Temel şahıslar")}${pill("cjP", "all", "Tümü")}<span class="sep"></span>${pill("cjK", "form", "Çekimi bul")}${pill("cjK", "who", "Şahsı bul")}${pill("cjK", "mix", "Karışık")}</div>
   <section class="tile card">
     <span class="badge">${TENSE[cq.t]}</span><span class="badge r">${esc(w[2].split(/[,;]/)[0])}</span>`;
@@ -992,12 +1063,14 @@ function conjDrill() {
       <div class="links"><button class="linkbtn" id="tbl">Bu fiilin tablosu</button>${secs(ok) ? `<button class="linkbtn" id="pause">${cq.paused ? "Otomatik geçiş durdu" : "Duraklat"}</button>` : ""}</div>`;
   }
   app.innerHTML = h;
-  $("#backHub").onclick = () => { pv = { mode: view === "dersler" ? "fiil" : "hub" }; cq = null; practice(); };
+  $("#backHub").onclick = () => { pv = { mode: view === "dersler" ? "fiil" : "hub" }; cq = null; cjFocus = 0; practice(); };
+  const ce = $("#cjEnd"); if (ce) ce.onclick = () => { cjFocus = 0; cq = null; practice(); };
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { S.set[b.dataset.k] = b.dataset.v; save(); cq = null; practice(); });
   if (cq.picked === null) {
     if (cq.kind === "who" && S.set.auto && hasGesture && !cq.spoke) { cq.spoke = true; speak(cq.form); }
     app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
       cq.picked = +b.dataset.o; const [tt, pp] = cq.opts[cq.picked]; const ok = CJ[cq.id][tt === "p" ? 0 : 1][pp] === cq.form; fx(ok);
+      itGrade("cj:" + cq.id + ":" + cq.t + cq.a, ok); buzz(ok);
       const k = cq.t + cq.a; S.cj.s[k] = S.cj.s[k] || [0, 0]; S.cj.s[k][ok ? 0 : 1]++; S.cj[ok ? "r" : "w"]++;
       ensureDay(); markStudy(); logDay("x", 1); if (ok) logDay("xo", 1); save();
       cq.advAt = secs(ok) ? Date.now() + secs(ok) * 1000 : 0;
@@ -1038,7 +1111,7 @@ function verbList() {
   const pool = verbPool().sort((a, b) => a - b);
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button></div><h2>Çekim tabloları</h2>
   <p class="sub">Öğrendiğin ${fmt(pool.length)} fiil. Birine dokun, tam çekimini gör.</p>
-  ${pool.length ? `<div class="list">${pool.map(i => `<button class="vrow" data-i="${i}"><div><div class="m">${esc(W[i][2])}</div><div class="t">${esc(W[i][1])}</div></div><span class="ar" lang="ar">${W[i][0]}</span></button>`).join("")}</div>` : needVerbs(pool)}`;
+  ${pool.length ? `<div class="list">${pool.map(i => `<button class="vrow" data-i="${i}"><div><div class="m">${esc(W[i][2])}${skBadge("cj:" + i)}</div><div class="t">${esc(W[i][1])}</div></div><span class="ar" lang="ar">${W[i][0]}</span></button>`).join("")}</div>` : needVerbs(pool)}`;
   $("#backHub").onclick = () => { pv = { mode: view === "dersler" ? "fiil" : "hub" }; practice(); };
   if (!pool.length) bindNeed();
   app.querySelectorAll(".vrow").forEach(b => b.onclick = () => { pv = { mode: "table", id: +b.dataset.i, from: "verbs" }; practice(); window.scrollTo(0, 0); });
@@ -1433,7 +1506,7 @@ function quizView() {
     if (ri >= 0) gq.q = Object.assign({}, gq.retry.splice(ri, 1)[0].q, { isRetry: true });
     for (let t = 0; t < 8 && !gq.q; t++) gq.q = gq.gen();
   }
-  const top = `<div class="top"><button class="linkbtn" id="qback">← ${esc(gq.backLabel)}</button><div class="streak">${gq.total ? (gq.q && gq.q.isRetry ? `Tekrar soru · doğru ${gq.score}/${gq.total}` : `Soru ${Math.min(gq.n + 1, gq.total)}/${gq.total} · doğru ${gq.score}`) : `Doğru ${st.r} · Yanlış ${st.w}`}</div></div>${gq.extraTop ? gq.extraTop() : ""}`;
+  const top = `<div class="top"><button class="linkbtn" id="qback">← ${esc(gq.backLabel)}</button><div class="streak">${gq.items ? `${gq.q && gq.q.isRetry ? "Tekrar soru · " : ""}${(() => { const r = gq.q && itRec(gq.items + qKey(gq.q)); return r && r[0] ? stars(STAR(r[0])) + " · " : '<span class="pill ok">yeni</span> · '; })()}doğru ${gq.sr || 0} · yanlış ${gq.sw || 0}` : gq.total ? (gq.q && gq.q.isRetry ? `Tekrar soru · doğru ${gq.score}/${gq.total}` : `Soru ${Math.min(gq.n + 1, gq.total)}/${gq.total} · doğru ${gq.score}`) : `Doğru ${st.r} · Yanlış ${st.w}`}</div></div>${gq.extraTop ? gq.extraTop() : ""}`;
   if (!gq.q) {
     app.innerHTML = top + `<section class="tile done"><div class="ar" lang="ar">صَبْرًا</div><p><b>Bu alıştırma için henüz yeterli öğrenilmiş kelimen yok.</b></p><p>Gerekli: ${esc(gq.need || "birkaç öğrenilmiş kelime")}. Çalış sekmesinde devam ettikçe açılacak.</p></section>`;
     $("#qback").onclick = () => { const b = gq.back; gq = null; b(); }; bindExtra(); return;
@@ -1451,13 +1524,15 @@ function quizView() {
   if (ans) {
     const ok = q.type === "order" ? gq.done : q.opts[gq.picked].ok;
     h += `<div class="fb" role="status"><div class="verdict ${ok ? "good" : "bad"}">${ok ? "Doğru!" : "Yanlış."}</div><div class="m" style="grid-column:1/-1">${q.fb}</div>${!ok && gq.rule ? `<div class="rule"><b>Kural:</b> ${gq.rule}</div>` : ""}</div>
-      <div class="row">${q.say ? listenBtn(q.say) : ""}<button class="btn primary adv" id="next"><span class="fill" id="fill"></span><span class="lbl">${gq.total && gq.n + (q.isRetry ? 0 : 1) >= gq.total && !gq.retry.length ? "Sonucu gör" : "Devam"}</span></button></div>
+      <div class="row">${q.say ? listenBtn(q.say) : ""}<button class="btn primary adv" id="next"><span class="fill" id="fill"></span><span class="lbl">${gq.total && gq.n + (q.isRetry ? 0 : 1) >= gq.total && !gq.retry.length ? "Sonucu gör" : "Devam"}</span></button>${gq.items ? `<button class="btn" id="qdone">Bitir</button>` : ""}</div>
       ${secs(ok) ? `<div class="links"><button class="linkbtn" id="pause">${gq.paused ? "Otomatik geçiş durdu" : "Duraklat"}</button></div>` : ""}`;
   }
   app.innerHTML = h;
   $("#qback").onclick = () => { clearTimeout(advTimer); const b = gq.back; gq = null; b(); };
   bindExtra();
-  const finish = ok => { fx(ok); buzz(ok); st[ok ? "r" : "w"]++; if (ok && !q.isRetry) gq.score++; if (!ok && gq.total) { const { isRetry, ...base } = q; gq.retry.push({ q: base, at: gq.k + 3 }); } logDay("x", 1); if (ok) logDay("xo", 1); ensureDay(); markStudy(); save();
+  const finish = ok => { fx(ok); buzz(ok); st[ok ? "r" : "w"]++; if (ok && !q.isRetry) gq.score++; gq.sr = (gq.sr || 0) + (ok ? 1 : 0); gq.sw = (gq.sw || 0) + (ok ? 0 : 1);
+    if (gq.items) { const k = qKey(q); if (k) { itGrade(gq.items + k, ok); gq.recentKeys = (gq.recentKeys || []).concat(k).slice(-3); itAfter(); } }
+    if (!ok && (gq.total || gq.items)) { const { isRetry, ...base } = q; gq.retry.push({ q: base, at: gq.k + 3 }); } logDay("x", 1); if (ok) logDay("xo", 1); ensureDay(); markStudy(); save();
     gq.advAt = secs(ok) ? Date.now() + secs(ok) * 1000 : 0; if (S.set.auto && q.say) speak(q.say); practice(); };
   if (!ans) {
     if (q.sayFirst && S.set.auto && hasGesture && !gq.spoke) { gq.spoke = true; speak(q.sayFirst); }
@@ -1470,6 +1545,7 @@ function quizView() {
     const ok = q.type === "order" ? gq.done : q.opts[gq.picked].ok;
     const go = () => { clearTimeout(advTimer); if (!gq.q.isRetry) gq.n++; gq.k++; nextGQ(); practice(); };
     $("#next").onclick = go;
+    const qd = $("#qdone"); if (qd) qd.onclick = () => { clearTimeout(advTimer); const b = gq.back; toast(`Bu oturumda ${gq.sr || 0} doğru, ${gq.sw || 0} yanlış.`); gq = null; b(); };
     const pz = $("#pause"); if (pz) pz.onclick = () => { gq.paused = true; clearTimeout(advTimer); practice(); };
     if (gq.advAt && !gq.paused) {
       const total = secs(ok) * 1000, left = Math.max(0, gq.advAt - Date.now()), f = $("#fill");
@@ -1479,19 +1555,24 @@ function quizView() {
     }
   }
 }
+function itAfter() { // öğe ilerlemesini eski skor alanlarına yansıt (rozetler, dil bilgisi seviyesi, bölüm tamamlama)
+  const v = Math.min(8, itStats(gq.items).seen);
+  if (gq.store) { S[gq.store] = S[gq.store] || {}; S[gq.store][gq.key] = Math.max(S[gq.store][gq.key] || 0, v); }
+  else if (gq.lesson) { const was = S.gr[gq.lesson] || 0; S.gr[gq.lesson] = Math.max(was, v); if (was < 6 && v >= 6) logDay("L", 1); }
+}
 function bindExtra() { app.querySelectorAll("[data-tm]").forEach(b => b.onclick = () => { S.set.triM = b.dataset.tm; save(); nextGQ(); practice(); }); }
 
 // --- DERS LİSTESİ VE DERS SAYFASI ---
 function lessonList() {
   const gate = lesGate();
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button></div><h2>Dil bilgisi dersleri</h2>
-  <p class="sub">Her ders kısa bir konu anlatımı ve alıştırmadan oluşur. Alıştırmayı %75 ile geçtikçe ders yıldız kazanır ve aralıklarla yeniden sorulur. Yanlış yaptığın sorular aynı alıştırmada yeniden gelir.</p>
-  ${gate ? `<div class="gate"><b>🔁 Önce pekiştir</b><p>${esc(gate.why)}. Yeni dersler pekiştirmeden sonra açılır.</p>${gate.L ? `<button class="btn primary sm" data-gl="${LESSONS.indexOf(gate.L)}">Tekrar et: ${esc(gate.L.t)}</button>` : ""}</div>` : ""}
-  <div class="list">${LESSONS.map((L, k) => { const ok = lessonReady(L), b = skBox("les:" + L.id), lock = gate && !b;
-    return `<button class="vrow${ok && !lock ? "" : " dim"}" data-l="${k}"${lock ? ' data-lock="1"' : ""}><div><div class="m">${k + 1}. ${esc(L.t)} <span class="lvtag">${L.lv || ""}</span>${lock ? " 🔒" : ok && !b ? ' <span class="pill ok">Hazır</span>' : ""}${skBadge("les:" + L.id)}</div><div class="t">${b ? `Sonraki tekrar ${when(skill("les:" + L.id)[1])}` : lock ? "Önce önceki dersleri pekiştir" : ok ? "Alıştırma için kelimelerin yeterli" : "Alıştırma için daha fazla kelime öğren"}</div></div><span class="ar" lang="ar">${L.ar}</span></button>`; }).join("")}</div>`;
+  <p class="sub">Her ders kısa bir konu anlatımı ve alıştırmadan oluşur. Alıştırmada derste geçen her kelime ve form ayrı yıldız kazanır, zamanı gelince yeniden sorulur; dersin yıldızı bunların ortalamasıdır. Yanlış yaptığın sorular kısa süre sonra yeniden gelir.</p>
+  ${gate ? `<div class="gate"><b>🔁 Önce pekiştir</b><p>${esc(gate.why)}. Yeni dersler pekiştirmeden sonra açılır; bir konuyu zaten biliyorsan kilitli derse dokunup açabilirsin.</p>${gate.L ? `<button class="btn primary sm" data-gl="${LESSONS.indexOf(gate.L)}">Tekrar et: ${esc(gate.L.t)}</button>` : ""}</div>` : ""}
+  <div class="list">${LESSONS.map((L, k) => { const ok = lessonReady(L), b = lesStarted(L), lock = gate && !lesUnlocked(L);
+    return `<button class="vrow${ok && !lock ? "" : " dim"}" data-l="${k}"${lock ? ' data-lock="1"' : ""}><div><div class="m">${k + 1}. ${esc(L.t)} <span class="lvtag">${L.lv || ""}</span>${lock ? " 🔒" : ok && !b ? ' <span class="pill ok">Hazır</span>' : ""}${skBadge("les:" + L.id)}</div><div class="t">${b ? (() => { const x = itStats("les:" + L.id + ":"); return `${x.n} öğe · ${x.due ? x.due + " tekrar zamanı" : "sonraki tekrar " + when(x.dueAt)}`; })() : lock ? "Kilitli · dokununca açabilirsin" : ok ? "Alıştırma için kelimelerin yeterli" : "Alıştırma için daha fazla kelime öğren"}</div></div><span class="ar" lang="ar">${L.ar}</span></button>`; }).join("")}</div>`;
   $("#backHub").onclick = () => { pv = { mode: "hub" }; practice(); };
   const g = app.querySelector("[data-gl]"); if (g) g.onclick = () => { pv = { mode: "lesson", k: +g.dataset.gl }; practice(); window.scrollTo(0, 0); };
-  app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { if (b.dataset.lock) { toast("Önce " + (gate.L ? `“${gate.L.t}” dersini` : "önceki dersleri") + " pekiştir."); if (gate.L) { pv = { mode: "lesson", k: LESSONS.indexOf(gate.L) }; practice(); window.scrollTo(0, 0); } return; } pv = { mode: "lesson", k: +b.dataset.l }; practice(); window.scrollTo(0, 0); });
+  app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { if (b.dataset.lock && !lesUnlockAsk(LESSONS[+b.dataset.l])) return; pv = { mode: "lesson", k: +b.dataset.l }; practice(); window.scrollTo(0, 0); });
 }
 const SUMS = {
   zamir: "Arapçada sen, o, siz ve onlar için erkek ve kadın ayrı zamirler vardır; iki kişi için de ikil zamirler kullanılır. Şimdiki zamanda “olmak” fiili kullanılmaz: أَنَا طَالِبٌ ben öğrenciyim.",
@@ -1551,7 +1632,8 @@ function lessonPage(k) {
   const sk = $("#skipL"); if (sk) sk.onclick = () => go(n - 1);
   const p = $("#prevL"); if (p) p.onclick = () => { pv = { mode: "lesson", k: k - 1 }; practice(); window.scrollTo(0, 0); };
   const nx = $("#nextL"); if (nx) nx.onclick = () => { pv = { mode: "lesson", k: k + 1 }; practice(); window.scrollTo(0, 0); };
-  const st = $("#startL"); if (st && lesGate() && !skBox("les:" + L.id)) { st.textContent = "🔒 Önce pekiştir"; st.onclick = () => { const g = lesGate(); toast(g.why + "."); if (g.L) { pv = { mode: "lesson", k: LESSONS.indexOf(g.L) }; practice(); window.scrollTo(0, 0); } }; } else if (st) st.onclick = () => startQuiz({ mod: "les", lesson: L.id, gen: L.q, total: 8, need: L.needTxt, rule: arWrap(SUMS[L.id] || ""), backLabel: "Ders", back: () => { pv = { mode: "lesson", k, step: 99 }; practice(); } });
+  const st = $("#startL"); if (st) st.closest(".row").insertAdjacentHTML("afterend", itSummary("les:" + L.id + ":", "Bu dersteki kelime ve formların"));
+  if (st && lesGate() && !lesUnlocked(L)) { st.textContent = "🔒 Kilitli: aç ya da önce pekiştir"; st.onclick = () => { if (lesUnlockAsk(L)) practice(); }; } else if (st) st.onclick = () => startQuiz({ mod: "les", lesson: L.id, items: "les:" + L.id + ":", gen: adaptiveGen(L.q, "les:" + L.id + ":"), need: L.needTxt, rule: arWrap(SUMS[L.id] || ""), backLabel: "Ders", back: () => { pv = { mode: "lesson", k, step: 99 }; practice(); } });
 }
 
 // --- KÖK AİLELERİ ---
@@ -2019,7 +2101,7 @@ function planItems() {
   return {
     day: [
       { t: c.due ? `Bekleyen ${c.due} tekrarı bitir` : "Bekleyen tekrar yok", ok: c.due === 0 },
-      newGate() ? { t: `Bugün yeni kelime yok: 1★ kelimeleri pekiştir (${fmt(wk)}, ${WEAK_MAX}'nin altına inmeli)`, ok: false, drill: 1 } : { t: `${limit} yeni kelime öğren (${Math.min(S.day.n, limit)}/${limit})`, ok: S.day.n >= limit || nextNewId() === null },
+      newGate() ? { t: `Bugün yeni kelime yok: 1★ ve 2★ kelimeleri pekiştir (${fmt(wk)}, ${WEAK_MAX}'nin altına inmeli)`, ok: false, drill: 1 } : { t: `${limit} yeni kelime öğren (${Math.min(S.day.n, limit)}/${limit})`, ok: S.day.n >= limit || nextNewId() === null },
       { t: `Pratikte 15 soru çöz (${Math.min(e.x || 0, 15)}/15)`, ok: (e.x || 0) >= 15 },
       ...(skd ? [{ t: `Pekiştir: ${skd} bölümün tekrar zamanı geldi`, ok: false, sk: 1 }] : []),
     ],
@@ -2035,7 +2117,7 @@ function suggest(practiceOnly) {
   if (!practiceOnly && c.due > 0) return { why: `${c.due} kelime tekrar bekliyor; önce onları bitirmek hafızayı en çok güçlendirir.`, go: () => { location.hash = "#calis"; } };
   if (!practiceOnly && S.day.n < limit && nextNewId() !== null) return { why: "Bugünkü yeni kelimelerin tamamlanmadı.", go: () => { location.hash = "#calis"; } };
   if (skDue().length) { const id = skDue()[0]; return { why: `“${skName(id)}” bölümünün tekrar zamanı geldi; pekiştirmek yıldızını artırır.`, go: () => skGo(id) }; }
-  if (!lesGate()) for (let k = 0; k < LESSONS.length; k++) { const L = LESSONS[k]; if (skBox("les:" + L.id)) continue; let q = null; try { q = L.q(); } catch (e) { q = null; } if (q) return { why: `Sıradaki dil bilgisi konun: “${L.t}”. Öğrendiğin kelimeler bu ders için yeterli.`, go: () => goPv({ mode: "lesson", k }) }; break; }
+  if (!lesGate()) for (let k = 0; k < LESSONS.length; k++) { const L = LESSONS[k]; if (lesStarted(L)) continue; let q = null; try { q = L.q(); } catch (e) { q = null; } if (q) return { why: `Sıradaki dil bilgisi konun: “${L.t}”. Öğrendiğin kelimeler bu ders için yeterli.`, go: () => goPv({ mode: "lesson", k }) }; break; }
   for (const k of TXV) if (S.tb[k] === undefined && textReady(TX[k]).ready) return { why: `“${TX[k].t}” metnindeki kelimelerin çoğunu artık biliyorsun; okumayı ve alıştırmasını dene.`, go: () => goPv({ mode: "text", k, hide: false }) };
   const mods = [["Cümle pratiği", S.md.sent, () => startQuiz({ mod: "sent", gen: sentQ, need: "birkaç öğrenilmiş isim, sıfat ve fiil", backLabel: "Pratik", back: () => { pv = { mode: "hub" }; practice(); } }), () => sentGen().length > 0],
     ["Fiil çekimi", S.cj, () => { cq = null; goPv({ mode: "conj" }); }, () => verbPool().length >= 3],
@@ -2179,7 +2261,7 @@ function alfPage() {
   <div class="list">${ALF_EX.map(k => `<button class="vrow" data-ex="${k}"><div><div class="m">${ALF_NAME[k]}${skBadge("alf:" + k)}</div><div class="t">${al[k] !== undefined ? "En iyi: " + al[k] + "/8" : "Başlanmadı"}</div></div><span class="ar" lang="ar">${{ tani: "ب", ses: "ش", hece: "بَ", kelime: "كِتَاب" }[k]}</span></button>`).join("")}</div>`;
   $("#backHub").onclick = () => { pv = { mode: "hub" }; practice(); };
   app.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { alfSel = +b.dataset.a === alfSel ? null : +b.dataset.a; practice(); speak(LETTERS[+b.dataset.a][2]); });
-  app.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => { const k = b.dataset.ex; startQuiz({ mod: "alf", gen: () => alfQ(k), total: 8, store: "alf", key: k, backLabel: "Elifbâ", back: () => { pv = { mode: "alf" }; practice(); } }); });
+  app.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => { const k = b.dataset.ex; startQuiz({ mod: "alf", gen: adaptiveGen(() => alfQ(k), "alf:" + k + ":"), items: "alf:" + k + ":", store: "alf", key: k, backLabel: "Elifbâ", back: () => { pv = { mode: "alf" }; practice(); } }); });
 }
 
 // --- Konuşma pratiği (günlük diyaloglar) ---
@@ -2287,16 +2369,17 @@ function bindRewards() { app.querySelectorAll("[data-acc]").forEach(b => b.oncli
 let skTab = "due";
 function skillsView() {
   skMigrate();
-  const all = Object.keys(S.sk || {}).filter(id => S.sk[id][0] > 0 && skOpen(id)), nm = nowMin();
-  const T = { due: all.filter(id => S.sk[id][1] <= nm) }; for (const n of [1, 2, 3, 4]) T[n] = all.filter(id => skStar(S.sk[id][0]) === n);
+  const all = skillList(), nm = nowMin();
+  const T = { due: all.filter(x => x.due) }; for (const n of [1, 2, 3, 4]) T[n] = all.filter(x => x.star === n);
   if (!T[skTab]) skTab = "due";
-  const list = T[skTab].slice().sort((a, b) => S.sk[a][1] - S.sk[b][1]);
+  const list = T[skTab].slice().sort((a, b) => a.dueAt - b.dueAt);
+  const KN = Object.assign({ cj: "Fiil çekimi" }, SK_KIND);
   app.innerHTML = `<h2>Becerilerim</h2>
-  <p class="sub">Dil bilgisi dersleri, ayet-hadisler, diyaloglar, telaffuz ve Elifbâ alıştırmaları. Alıştırmayı %75 ile geçtikçe yıldız kazanır, aralıklarla yeniden sorulur; geçemezsen bir yıldız düşer.</p>
+  <p class="sub">Dersler, fiil çekimleri, telaffuz, Elifbâ, ayet-hadis ve diyaloglar. Derslerdeki her kelime ve form ayrı yıldız kazanır; bölümün yıldızı onların ortalamasıdır. Kelime listenden ayrı tutulur.</p>
   <div class="seg stseg" role="group" aria-label="Beceri kademesi"><button data-st="due" aria-pressed="${skTab === "due"}">🔁<b>${T.due.length}</b></button>${[1, 2, 3, 4].map(n => `<button data-st="${n}" aria-pressed="${String(skTab) === String(n)}">${stars(n, n)}<b>${T[n].length}</b></button>`).join("")}</div>
-  ${list.length ? `<button class="btn primary drillgo" data-sk="${esc(list[0])}">${skTab === "due" ? "Tekrarı gelenle başla" : "Bunları pekiştir"}: ${esc(skName(list[0]))}</button>` : ""}
-  <div class="list">${list.length ? list.map(id => { const s = S.sk[id]; return `<button class="vrow" data-sk="${esc(id)}"><div><div class="m">${esc(skName(id))} ${stars(skStar(s[0]))}</div><div class="t">${SK_KIND[id.split(":")[0]]} · ${s[1] <= nm ? "tekrar zamanı geldi" : "sonraki tekrar " + when(s[1])} · son skor ${s[4]}</div></div></button>`; }).join("")
-    : `<div class="empty">${skTab === "due" ? "Şu an tekrar zamanı gelen bölüm yok." : all.length ? "Bu kademede bölüm yok." : "Henüz bitirdiğin bölüm yok. Dersler ve Pratik'teki alıştırmaları %75 ile geçtikçe burada yıldızlarıyla görünür."}</div>`}</div>`;
+  ${list.length ? `<button class="btn primary drillgo" data-sk="${esc(list[0].id)}">${skTab === "due" ? "Tekrarı gelenle başla" : "Bunları pekiştir"}: ${esc(list[0].name)}</button>` : ""}
+  <div class="list">${list.length ? list.map(x => `<button class="vrow" data-sk="${esc(x.id)}"><div><div class="m">${esc(x.name)} ${stars(x.star)}</div><div class="t">${KN[x.kind]}${x.n ? ` · ${x.n} öğe (${[1, 2, 3, 4].map(n => n + "★ " + x.c[n]).join(", ")})` : ""} · ${x.due ? "tekrar zamanı geldi" : "sonraki tekrar " + when(x.dueAt)}</div></div></button>`).join("")
+    : `<div class="empty">${skTab === "due" ? "Şu an tekrar zamanı gelen bölüm yok." : all.length ? "Bu kademede bölüm yok." : "Henüz çalıştığın bölüm yok. Dersler ve Pratik'teki alıştırmaları çözdükçe burada yıldızlarıyla görünür."}</div>`}</div>`;
   app.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { skTab = b.dataset.st; skillsView(); });
   app.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => skGo(b.dataset.sk));
 }

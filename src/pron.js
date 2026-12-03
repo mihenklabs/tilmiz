@@ -81,7 +81,7 @@ function pronPage(k) {
       const lab = w => `<span class="ar" lang="ar">${w.ar}</span> <small>${esc(w.tr)}</small>`;
       return { badge: "Duyduğunu seç", prompt: `<p class="mut">Dinle: hangi kelime söylendi?</p>${listenBtn(t.ar, "Tekrar dinle")}`, sayFirst: t.ar, one: true,
         opts: shuffle([{ h: lab(t), ok: true }, { h: lab(o), ok: false }]), fb: `${arS(t.ar)} = ${esc(t.tr)} · ${pronTitle(c)}`, say: t.ar }; };
-    startQuiz({ mod: "pron", gen, total: 8, store: "pr", key: c.id, backLabel: c.t, back: () => { pv = { mode: "pronx", k }; practice(); } });
+    startQuiz({ mod: "pron", gen: adaptiveGen(gen, "pr:" + c.id + ":"), items: "pr:" + c.id + ":", store: "pr", key: c.id, backLabel: c.t, back: () => { pv = { mode: "pronx", k }; practice(); } });
   };
 }
 // Sözlükte sesle arama: cihaz içi tanıma hazırsa arama kutusunun yanında mikrofon düğmesi

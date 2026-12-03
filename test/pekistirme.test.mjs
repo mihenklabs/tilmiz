@@ -19,22 +19,57 @@ test("beceri notu: geçince yıldız artar, erken tekrarda artmaz, geçemeyince 
   a.close();
 });
 
-test("eski en iyi skorlar beceriye çevrilir (geçilmiş dersler 1★, tekrarı gelmiş)", () => {
-  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, gr: { zamir: 7, soru: 4 } } });
-  assert.equal(a.ev(`skBox("les:zamir")`), 1);
-  assert.equal(a.ev(`skBox("les:soru")`), 0);
-  assert.ok(a.ev(`skDue().includes("les:zamir")`));
+test("eski metin ve diyalog skorları beceriye çevrilir", () => {
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, dl: { 1: 6, 2: 2 } } });
+  assert.equal(a.ev(`skBox("tx:0")`), 1);
+  assert.equal(a.ev(`skBox("dl:1")`), 1);
+  assert.equal(a.ev(`skBox("dl:2")`), 0);
+  assert.ok(a.ev(`skDue().includes("tx:0")`));
+  a.close();
+});
+
+test("dil bilgisi: derste her kelime/form ayrı yıldız kazanır; ders yıldızı ortalamadır; sabit soru sayısı yok", () => {
+  const a = openApp({ state: { ...learnedState(LEARNED), tour: 1 }, hash: "dersler" });
+  a.ev(`startQuiz({ mod: "les", lesson: "zamir", items: "les:zamir:", gen: adaptiveGen(LESSONS[0].q, "les:zamir:"), backLabel: "Ders", back: () => {} })`);
+  for (let i = 0; i < 12; i++) { const k = a.ev("gq.q.opts.findIndex(o => o.ok)"); a.click(`.opts button[data-o="${k}"]`); a.click("#next"); }
+  assert.ok(a.ev("!!gq"), "alıştırma kendiliğinden bitmemeli");
+  const st = JSON.parse(a.ev(`JSON.stringify(itStats("les:zamir:"))`));
+  assert.ok(st.n >= 3, "öğe sayısı " + st.n);
+  assert.ok(st.star >= 1);
+  assert.ok(a.ev(`S.gr.zamir`) >= 3, "eski skor alanı güncellenmeli");
+  { const k = a.ev("gq.q.opts.findIndex(o => o.ok)"); a.click(`.opts button[data-o="${k}"]`); }
+  a.click("#qdone");
+  assert.equal(a.ev("gq"), null);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("fiil çekimi: her fiil+zaman+şahıs ayrı yıldız", () => {
+  const a = openApp({ state: { ...learnedState(LEARNED), tour: 1 }, hash: "dersler" });
+  a.ev(`pv = { mode: "conj" }; cq = null; practice();`);
+  a.click('.opts button[data-o="0"]');
+  assert.ok(a.ev(`Object.keys(S.it || {}).some(k => k.startsWith("cj:"))`));
+  assert.ok(a.ev(`skillList().some(x => x.kind === "cj")`));
+  assert.deepEqual(a.errors, []);
   a.close();
 });
 
 test("yeni ders öncesi pekiştirme: tekrarı gelen ders varsa yeni dersler kilitli", () => {
-  const a = openApp({ state: { ...learnedState(LEARNED), tour: 1, gr: { zamir: 8 } }, hash: "dersler" });
+  const st = { ...learnedState(LEARNED), tour: 1 }; st.it = { "les:zamir:انا": [3, 0, 2, 0], "les:zamir:انت": [3, 0, 2, 0] }; // tekrarı gelmiş öğeler
+  const a = openApp({ state: st, hash: "dersler" });
   assert.ok(a.ev("lesGate()"), "kapı yok");
   a.ev(`pv = { mode: "lessons" }; practice();`);
   assert.ok(a.$(".gate"), "pekiştirme kartı yok");
   assert.ok(a.$('[data-lock="1"]'), "kilitli ders yok");
+  // kilit kolay açılır: "biliyorum" onayıyla tek ders, seviye testiyle seviyeye kadar, ayarla tümü
+  a.window.confirm = () => true;
+  assert.equal(a.ev(`lesUnlockAsk(LESSONS[2])`), true);
+  assert.equal(a.ev(`lesUnlocked(LESSONS[2])`), true);
+  a.ev(`S.place = { g: "A2" }`); assert.equal(a.ev(`lesUnlocked(LESSONS.find(L => L.id === "izafet"))`), true);
+  a.ev(`S.set.seq = false`); assert.equal(a.ev("lesGate()"), null);
+  a.ev(`S.set.seq = true`);
   // tekrar yapılınca kapı açılır
-  a.ev(`skGrade("les:zamir", 8, 8)`);
+  a.ev(`for (const k in S.it) S.it[k][1] = nowMin() + 5000`);
   assert.equal(a.ev("lesGate()"), null);
   assert.deepEqual(a.errors, []);
   a.close();
@@ -49,12 +84,12 @@ test("alıştırmada yanlış soru birkaç soru sonra yeniden gelir; puan ilk de
   assert.equal(a.ev("gq.retry.length"), 1);
   for (let i = 0; i < 10 && a.ev("gq && (gq.n < gq.total || gq.retry.length > 0)"); i++) right();
   assert.match(a.text(), /3\/4 doğru/);
-  assert.ok(a.ev(`S.sk["les:zamir"][0] >= 1`), "beceri kaydı yok");
+
   assert.deepEqual(a.errors, []);
   a.close();
 });
 
-test("1★ kelime 50'yi geçince yeni kelime verilmez; plan 1★ pekiştirmeyi gösterir", () => {
+test("1★+2★ kelime 50'yi geçince yeni kelime verilmez; plan 1★ pekiştirmeyi gösterir", () => {
   const ids = Array.from({ length: 60 }, (_, i) => i);
   const st = learnedState(ids, 3); st.tour = 1;
   const a = openApp({ state: st });
@@ -79,7 +114,7 @@ test("Kelimelerim: yıldız kademesindeki kelimeleri çalış düğmesi o kademe
 });
 
 test("Gelişim → Becerilerim sekmesi yıldızlarla listeler", () => {
-  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, gr: { zamir: 8 }, tb: { 0: 9 } }, hash: "beceriler" });
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, it: { "les:zamir:انا": [5, 0, 3, 0], "les:zamir:انت": [6, 9e9, 4, 0] } }, hash: "beceriler" });
   assert.match(a.text(), /Becerilerim/);
   assert.ok(a.$('[data-gt="beceriler"][aria-pressed="true"]'));
   assert.ok(a.$$(".list .vrow").length >= 2);
