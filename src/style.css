@@ -424,3 +424,10 @@ details.unlock .row .btn{flex:1}
 /* Yeni sürüm şeridi */
 .upbar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:40;max-width:480px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--lapis);color:var(--lapis-ink);border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:tin .25s ease-out}
 .upbar .btn{flex:none}
+/* Pekiştirme sistemi */
+.drillbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:color-mix(in srgb,var(--saffron) 16%,var(--surface));border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:.9rem}
+.drillgo{width:100%;margin:0 0 10px}
+.gate{background:color-mix(in srgb,var(--saffron) 14%,var(--surface));border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+.gate p{margin:4px 0 8px;font-size:.9rem}
+p.note.gate{padding:8px 12px}
+.pill.due{background:color-mix(in srgb,var(--saffron) 25%,var(--surface));color:var(--ink)}

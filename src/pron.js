@@ -49,7 +49,7 @@ function pronJudge(target, other, alts) {
 function pronList() {
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button></div><h2>Telaffuz</h2>
   <p class="sub">Türkçede olmayan ya da Türkçedeki bir sese benzeyen Arap harfleri. Her derste farkı anlatan kısa bir açıklama, çift kelimeleri dinleme ve “duyduğunu seç” alıştırması var.</p>
-  <div class="list">${PRON.map((c, k) => `<button class="vrow" data-pk="${k}"><div><div class="m">${pronTitle(c)}</div><div class="t">${c.p.length} kelime çifti${S.pr && S.pr[c.id] !== undefined ? " · en iyi " + S.pr[c.id] + "/8" : ""}</div></div><span class="ar" lang="ar" style="font-size:1.6rem">${c.a} · ${c.b}</span></button>`).join("")}</div>`;
+  <div class="list">${PRON.map((c, k) => `<button class="vrow" data-pk="${k}"><div><div class="m">${pronTitle(c)}${skBadge("pr:" + c.id)}</div><div class="t">${c.p.length} kelime çifti${S.pr && S.pr[c.id] !== undefined ? " · en iyi " + S.pr[c.id] + "/8" : ""}</div></div><span class="ar" lang="ar" style="font-size:1.6rem">${c.a} · ${c.b}</span></button>`).join("")}</div>`;
   $("#backHub").onclick = () => { pv = { mode: "hub" }; practice(); };
   app.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => { pv = { mode: "pronx", k: +b.dataset.pk }; practice(); window.scrollTo(0, 0); });
 }
