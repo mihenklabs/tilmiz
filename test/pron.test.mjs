@@ -30,8 +30,8 @@ test("telaffuz listesi, ders sayfası ve 'duyduğunu seç' alıştırması hatas
   assert.equal(a.$("[data-sr]"), null);
   a.click("#prQ");
   for (let n = 0; n < 8; n++) { const k = a.ev("gq.q.opts.findIndex(o => o.ok)"); a.click(`.opts button[data-o="${k}"]`); const nx = a.$("#next") || a.$("#gnext"); if (nx) a.click(nx); }
-  // sabit soru sayısı yok: her kelime ayrı yıldız kazanır
-  assert.ok(a.ev(`Object.keys(S.it || {}).filter(k => k.startsWith("pr:")).length`) >= 1);
+  assert.match(a.text(), /\/8 doğru/); // telaffuzda yıldız ve tekrar yok
+  assert.equal(a.ev(`Object.keys(S.it || {}).filter(k => k.startsWith("pr:")).length`), 0);
   assert.ok(a.ev("S.pr && S.pr.q !== undefined"));
   a.ev(`location.hash = "#ceviri"; route();`);
   assert.equal(a.$("#dqMic"), null);

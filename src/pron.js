@@ -49,7 +49,7 @@ function pronJudge(target, other, alts) {
 function pronList() {
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backHub">← Pratik</button></div><h2>Telaffuz</h2>
   <p class="sub">Türkçede olmayan ya da Türkçedeki bir sese benzeyen Arap harfleri. Her derste farkı anlatan kısa bir açıklama, çift kelimeleri dinleme ve “duyduğunu seç” alıştırması var.</p>
-  <div class="list">${PRON.map((c, k) => `<button class="vrow" data-pk="${k}"><div><div class="m">${pronTitle(c)}${skBadge("pr:" + c.id)}</div><div class="t">${c.p.length} kelime çifti${S.pr && S.pr[c.id] !== undefined ? " · en iyi " + S.pr[c.id] + "/8" : ""}</div></div><span class="ar" lang="ar" style="font-size:1.6rem">${c.a} · ${c.b}</span></button>`).join("")}</div>`;
+  <div class="list">${PRON.map((c, k) => `<button class="vrow" data-pk="${k}"><div><div class="m">${pronTitle(c)}</div><div class="t">${c.p.length} kelime çifti${S.pr && S.pr[c.id] !== undefined ? " · en iyi " + S.pr[c.id] + "/8" : ""}</div></div><span class="ar" lang="ar" style="font-size:1.6rem">${c.a} · ${c.b}</span></button>`).join("")}</div>`;
   $("#backHub").onclick = () => { pv = { mode: "hub" }; practice(); };
   app.querySelectorAll("[data-pk]").forEach(b => b.onclick = () => { pv = { mode: "pronx", k: +b.dataset.pk }; practice(); window.scrollTo(0, 0); });
 }
@@ -81,7 +81,7 @@ function pronPage(k) {
       const lab = w => `<span class="ar" lang="ar">${w.ar}</span> <small>${esc(w.tr)}</small>`;
       return { badge: "Duyduğunu seç", prompt: `<p class="mut">Dinle: hangi kelime söylendi?</p>${listenBtn(t.ar, "Tekrar dinle")}`, sayFirst: t.ar, one: true,
         opts: shuffle([{ h: lab(t), ok: true }, { h: lab(o), ok: false }]), fb: `${arS(t.ar)} = ${esc(t.tr)} · ${pronTitle(c)}`, say: t.ar }; };
-    startQuiz({ mod: "pron", gen: adaptiveGen(gen, "pr:" + c.id + ":"), items: "pr:" + c.id + ":", store: "pr", key: c.id, backLabel: c.t, back: () => { pv = { mode: "pronx", k }; practice(); } });
+    startQuiz({ mod: "pron", gen, total: 8, store: "pr", key: c.id, backLabel: c.t, back: () => { pv = { mode: "pronx", k }; practice(); } });
   };
 }
 // Sözlükte sesle arama: cihaz içi tanıma hazırsa arama kutusunun yanında mikrofon düğmesi

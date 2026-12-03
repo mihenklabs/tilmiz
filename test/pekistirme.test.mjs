@@ -19,12 +19,43 @@ test("beceri notu: geçince yıldız artar, erken tekrarda artmaz, geçemeyince 
   a.close();
 });
 
-test("eski metin ve diyalog skorları beceriye çevrilir", () => {
-  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, dl: { 1: 6, 2: 2 } } });
-  assert.equal(a.ev(`skBox("tx:0")`), 1);
-  assert.equal(a.ev(`skBox("dl:1")`), 1);
-  assert.equal(a.ev(`skBox("dl:2")`), 0);
-  assert.ok(a.ev(`skDue().includes("tx:0")`));
+test("Pratik ve telaffuz pekiştirmeye girmez; bozuk eski anahtarlar temizlenir", () => {
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, dl: { 1: 6 }, it: { '<span dir="rtl">x': [3, 0, 1, 0], "pr:0:قلب": [3, 0, 1, 0] } } });
+  assert.ok(!a.ev(`skillList().some(x => /^(tx|dl|pr)/.test(x.id))`));
+  assert.ok(!a.ev(`Object.keys(S.it).some(k => k.includes("<"))`));
+  assert.equal(a.ev(`qKey({ key: '<span dir="rtl" class="ar">كَتَبَ</span> &amp; x' })`), "كتب");
+  a.close();
+});
+
+test("Elifbâ: 4★ olan öğe bir daha düşmez ve sorulmaz", () => {
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1 } });
+  a.ev(`S.it = { "alf:x:ب": [8, 0, 5, 0] }; itGrade("alf:x:ب", false)`);
+  assert.equal(a.ev(`S.it["alf:x:ب"][0]`), 8);
+  a.close();
+});
+
+test("ayet-hadis ve diyalog: anlamlar gizli, test yok, okundu işaretlenir; alt sekmeye basınca giriş sayfası", () => {
+  const a = openApp({ state: { ...learnedState(LEARNED), tour: 1 }, hash: "pratik" });
+  a.ev(`pv = { mode: "text", k: 0 }; practice();`);
+  assert.equal(a.$("#txQ"), null);
+  assert.equal(a.ev("S.tb[0]"), 1);
+  a.ev(`pv = { mode: "dlg", k: 0 }; practice();`);
+  assert.equal(a.$("#dQ"), null);
+  assert.ok(a.$(".wchip.hid"));
+  a.click(".wchip.hid");
+  assert.equal(a.ev("S.dl[0]"), 1);
+  a.click('nav.tabs a[data-v="pratik"]');
+  assert.equal(a.ev("pv.mode"), "hub");
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("cümle pratiği uygulamanın örnek cümlelerinden gelir", () => {
+  const a = openApp({ state: { ...learnedState(LEARNED), tour: 1 } });
+  assert.ok(a.ev("sentPool().length") >= 4);
+  const q = JSON.parse(a.ev("JSON.stringify(sentQ())"));
+  assert.ok(q && q.say);
+  assert.ok(a.ev(`sentPool().some(x => x.ar === ${JSON.stringify(q.say)})`));
   a.close();
 });
 
@@ -117,7 +148,8 @@ test("Gelişim → Becerilerim sekmesi yıldızlarla listeler", () => {
   const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, it: { "les:zamir:انا": [5, 0, 3, 0], "les:zamir:انت": [6, 9e9, 4, 0] } }, hash: "beceriler" });
   assert.match(a.text(), /Becerilerim/);
   assert.ok(a.$('[data-gt="beceriler"][aria-pressed="true"]'));
-  assert.ok(a.$$(".list .vrow").length >= 2);
+  assert.ok(a.$$(".list .vrow").length >= 1);
+  assert.doesNotMatch(a.text(), /انا/); // kelimeler değil kategoriler
   assert.deepEqual(a.errors, []);
   a.close();
 });
