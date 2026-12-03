@@ -869,7 +869,7 @@ function adaptiveGen(base, prefix) {
 // Ders tablolarındaki Arapça hücrelere o öğenin yıldızını küçükçe ekle
 function markTableStars(root, prefix) {
   if (!root) return;
-  root.querySelectorAll("table .ar, td .ar, .ar").forEach(el => { if (el.querySelector(".mst")) return; const r = itRec(prefix + bare(stripT(el.textContent)).trim()); if (r && r[0]) el.insertAdjacentHTML("afterend", `<span class="mst">${"★".repeat(STAR(r[0]))}</span>`); });
+  root.querySelectorAll("table .ar, td .ar, .ar").forEach(el => { if (el.querySelector(".mst")) return; const r = itRec(prefix + bare(stripT(el.textContent)).trim()); if (r && r[0]) el.insertAdjacentHTML("afterend", mstars(STAR(r[0]))); });
 }
 function itSummary(prefix, title) {
   const st = itStats(prefix); if (!st.n) return "";
@@ -882,7 +882,6 @@ let cjFocus = 0; // Becerilerim'den belirli bir fiilin çekimlerini çalışmak 
 function skillList() {
   const out = [], add = (id, name, kind, st) => { if (st.n) out.push({ id, name, kind, star: st.star, due: st.due > 0, dueAt: st.dueAt, n: st.n, c: st.c }); };
   for (const L of LESSONS) add("les:" + L.id, L.t, "les", itStats("les:" + L.id + ":"));
-  add("cj", "Fiil çekimleri", "cj", itStats("cj:"));
   if (typeof ALF_EX !== "undefined") for (const k of ALF_EX) add("alf:" + k, (typeof ALF_NAME !== "undefined" && ALF_NAME[k]) || k, "alf", itStats("alf:" + k + ":"));
   return out;
 }
@@ -1103,7 +1102,8 @@ function conjDrill() {
     }
   }
 }
-const cjStars = (id, t, a) => { const r = itRec("cj:" + id + ":" + t + a); return r && r[0] ? `<span class="mst">${"★".repeat(STAR(r[0]))}</span>` : ""; };
+const mstars = n => `<span class="mst" title="${n ? n + " yıldız" : "henüz sorulmadı"}"><b>${"★".repeat(n)}</b>${"★".repeat(4 - n)}</span>`;
+const cjStars = (id, t, a) => { const r = itRec("cj:" + id + ":" + t + a); return mstars(r && r[0] ? STAR(r[0]) : 0); };
 function conjTable(id) {
   const w = W[id], c = CJ[id];
   if (!c) { pv = { mode: "hub" }; return practice(); }
@@ -1117,7 +1117,7 @@ function conjTable(id) {
     <td>${c[1][a] ? `<button class="cf" data-say="${esc(p + " " + c[1][a])}"><span class="ar" lang="ar">${c[1][a]}</span>${cjStars(id, "n", a)}<small>${esc(trConj(id, "n", a).replace(/^\S+ /, ""))}</small></button>` : "—"}</td></tr>`).join("")}
   </tbody></table></div>
   ${c[2] && c[2].some(Boolean) ? `<h3 style="margin:16px 0 6px">Emir (buyruk)</h3><div class="ctab"><table><tbody>${IMPP.map((a, k) => c[2][k] ? `<tr><td><span class="ar" lang="ar">${AP[a]}</span><small>${TP[a][1]}</small></td><td><button class="cf" data-say="${esc(c[2][k])}"><span class="ar" lang="ar">${c[2][k]}</span></button></td></tr>` : "").join("")}</tbody></table></div>` : ""}
-  <p class="sub" style="margin-top:12px">Bir çekime dokununca okunur. Türkçe karşılıklar yaklaşık ve otomatik üretilmiştir.</p>`;
+  <p class="sub" style="margin-top:12px">Bir çekime dokununca okunur. Yıldızlar, o çekimi alıştırmada ne kadar pekiştirdiğini gösterir. Türkçe karşılıklar yaklaşık ve otomatik üretilmiştir.</p>`;
   $("#backT").onclick = () => { if (pv.from === "list") { pv = { mode: "hub" }; location.hash = "#kelimelerim"; return; } pv = { mode: pv.from === "conj" ? "conj" : "verbs" }; practice(); };
 }
 function verbList() {
@@ -2279,6 +2279,7 @@ function alfPage() {
 
 // --- Konuşma pratiği (günlük diyaloglar) ---
 const DLG = DATA("dialogs"); // [başlık, [[arapça, türkçe], ...]]
+const DLGG = DATA("dlgloss"); // diyalogdaki her kelimenin cümle içindeki anlamı (elle yazıldı)
 const ALL_LINES = DLG.flatMap(([, ls]) => ls);
 function dlgQ(d) {
   const ls = DLG[d][1], i = Math.floor(Math.random() * (ls.length - 1));
@@ -2298,7 +2299,7 @@ function dlgList() {
 function dlgPage(k) {
   const [t, ls] = DLG[k];
   if ((S.dl || {})[k] === undefined) { S.dl = S.dl || {}; S.dl[k] = 1; save(); } // okundu
-  const words = l => l.replace(/[.,!?؟،:؛«»"“”]/g, " ").split(/\s+/).filter(Boolean).map(w => { const i = trWord(w, "ar"); return `<button class="wchip hid" data-w="${esc(w)}"><span class="ar" lang="ar">${w}</span><small>${i === null ? "—" : esc(firstM(i))}</small></button>`; }).join("");
+  const words = l => l.replace(/[.,!?؟،:؛«»"“”]/g, " ").split(/\s+/).filter(Boolean).map(w => { const g = DLGG[w]; return `<button class="wchip hid" data-w="${esc(w)}"><span class="ar" lang="ar">${w}</span><small>${g ? esc(g) : "—"}</small></button>`; }).join("");
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backD">← Diyaloglar</button></div><h2>${esc(t)}</h2>
   <p class="sub">Bir kelimeye dokununca anlamı açılır ve okunur. Cümlenin çevirisi için altındaki “Çeviri”ye dokun.</p>
   <div class="dlg">${ls.map((l, i) => `<div class="dline ${i % 2 ? "b" : "a"}"><div class="interlin" dir="rtl">${words(l[0])}</div>
@@ -2390,7 +2391,7 @@ function skillsView() {
   const list = T[skTab].slice().sort((a, b) => a.dueAt - b.dueAt);
   const KN = Object.assign({ cj: "Fiil çekimi" }, SK_KIND);
   app.innerHTML = `<h2>Becerilerim</h2>
-  <p class="sub">Dil bilgisi dersleri, fiil çekimleri ve Elifbâ. Her bölümün yıldızı, içindeki kelime ve formların ortalamasıdır; ayrıntısı ders sayfasındaki tablolarda görünür.</p>
+  <p class="sub">Dil bilgisi dersleri ve Elifbâ. Her bölümün yıldızı, içindeki kelime ve formların ortalamasıdır; ayrıntısı ders sayfasındaki tablolarda görünür.</p>
   <div class="seg stseg" role="group" aria-label="Beceri kademesi"><button data-st="due" aria-pressed="${skTab === "due"}">🔁<b>${T.due.length}</b></button>${[1, 2, 3, 4].map(n => `<button data-st="${n}" aria-pressed="${String(skTab) === String(n)}">${stars(n, n)}<b>${T[n].length}</b></button>`).join("")}</div>
   ${list.length ? `<button class="btn primary drillgo" data-sk="${esc(list[0].id)}">${skTab === "due" ? "Tekrarı gelenle başla" : "Pekiştir"}: ${esc(list[0].name)}</button>` : ""}
   <div class="list">${list.length ? list.map(x => `<button class="vrow" data-sk="${esc(x.id)}"><div><div class="m">${esc(x.name)} ${stars(x.star)}</div><div class="t">${KN[x.kind]} · ${x.due ? "tekrar zamanı geldi" : x.dueAt === Infinity ? "tamamlandı" : "sonraki tekrar " + when(x.dueAt)}</div></div></button>`).join("")

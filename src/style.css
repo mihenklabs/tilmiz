@@ -432,10 +432,11 @@ details.unlock .row .btn{flex:1}
 p.note.gate{padding:8px 12px}
 .pill.due{background:color-mix(in srgb,var(--saffron) 25%,var(--surface));color:var(--ink)}
 .meal p.src{font-size:.72rem;color:var(--muted);margin-top:4px}
-.mst{font-size:.62rem;color:var(--saffron);letter-spacing:-1px;margin:0 3px;white-space:nowrap;vertical-align:super}
+.mst{font-size:.78rem;color:var(--line);letter-spacing:-1px;margin:0 3px;white-space:nowrap;vertical-align:super}
 .cf .mst{display:block;margin:0;line-height:1}
 .dlg{display:flex;flex-direction:column;gap:12px;margin-top:10px}
 .dline .interlin{margin-top:0}
 .dline.a .interlin{border-color:var(--lapis)}
 .drow{display:flex;align-items:flex-start;gap:8px;margin:4px 4px 0}
 .dtr{flex:1}.dtr summary{cursor:pointer;color:var(--muted);font-size:.85rem}.dtr span{display:block;margin-top:2px}
+.mst b{color:var(--saffron);font-weight:inherit}

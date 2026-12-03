@@ -50,6 +50,13 @@ test("ayet-hadis ve diyalog: anlamlar gizli, test yok, okundu işaretlenir; alt 
   a.close();
 });
 
+test("diyalogdaki her kelimenin elle yazılmış anlamı var", () => {
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1 } });
+  const miss = JSON.parse(a.ev(`JSON.stringify(DLG.flatMap(([, ls]) => ls.flatMap(l => l[0].replace(/[.,!?؟،:؛«»"“”]/g, " ").split(/\\s+/).filter(Boolean))).filter(w => !DLGG[w]))`));
+  assert.deepEqual(miss, []);
+  a.close();
+});
+
 test("cümle pratiği uygulamanın örnek cümlelerinden gelir", () => {
   const a = openApp({ state: { ...learnedState(LEARNED), tour: 1 } });
   assert.ok(a.ev("sentPool().length") >= 4);
@@ -80,7 +87,11 @@ test("fiil çekimi: her fiil+zaman+şahıs ayrı yıldız", () => {
   a.ev(`pv = { mode: "conj" }; cq = null; practice();`);
   a.click('.opts button[data-o="0"]');
   assert.ok(a.ev(`Object.keys(S.it || {}).some(k => k.startsWith("cj:"))`));
-  assert.ok(a.ev(`skillList().some(x => x.kind === "cj")`));
+  assert.ok(!a.ev(`skillList().some(x => x.kind === "cj")`), "Becerilerim'de fiil yok");
+  const id = a.ev(`+Object.keys(S.it).find(k => k.startsWith("cj:")).split(":")[1]`);
+  a.ev(`goPv({ mode: "table", id: ${id} })`);
+  assert.ok(a.$$(".ctab .mst").length >= 10, "çekim tablosunda yıldız yok");
+  assert.ok(a.$$(".ctab .mst b").some(b => b.textContent.length >= 1), "dolu yıldız yok");
   assert.deepEqual(a.errors, []);
   a.close();
 });
