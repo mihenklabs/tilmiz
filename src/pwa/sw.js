@@ -42,7 +42,7 @@ async function showDue() {
   const plan = (await kvGet("plan")) || [], shown = (await kvGet("shown")) || [], now = Date.now();
   const due = plan.filter(p => p.at <= now && now - p.at < 3 * 3600e3 && !shown.includes(p.tag)).pop();
   if (!due) return;
-  await self.registration.showNotification(due.title, { body: due.body, tag: due.tag, icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: due.url } });
+  await self.registration.showNotification(due.title, { body: due.body, tag: due.tag, icon: "icons/icon-192.png", badge: "icons/monochrome-192.png", data: { url: due.url } });
   await kvSet("shown", shown.concat(due.tag).slice(-40));
   for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage({ type: "shown", tag: due.tag, at: now });
 }

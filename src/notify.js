@@ -220,7 +220,7 @@ async function askNotif() {
 async function testNotif() {
   if (!(await askNotif())) return;
   const p = buildPlan()[0] || { title: "{{APP_NAME}}", body: "Hatırlatmalar böyle görünecek." };
-  try { const r = await navigator.serviceWorker.ready; r.showNotification(p.title, { body: p.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: "deneme", data: { url: "./?n=deneme#calis" } }); }
+  try { const r = await navigator.serviceWorker.ready; r.showNotification(p.title, { body: p.body, icon: "icons/icon-192.png", badge: "icons/monochrome-192.png", tag: "deneme", data: { url: "./?n=deneme#calis" } }); }
   catch (e) { try { new Notification(p.title, { body: p.body }); } catch (x) {} }
 }
 

@@ -114,6 +114,31 @@ test("öneri: az önce çalışılan ya da tekrarı gerekmeyen derslerden sonra 
   a.close();
 });
 
+test("dersler sırayla açılır; plan hiç ders çalışılmamışsa ilk dersi önerir; ayardan hepsi açılır", () => {
+  const st = { ...learnedState(LEARNED), tour: 1 };
+  const a = openApp({ state: st, hash: "calis" });
+  a.ev(`S.it = {}`);
+  assert.equal(a.ev("lesUnlocked(LESSONS[0])"), true);
+  assert.equal(a.ev("lesUnlocked(LESSONS[1])"), false, "ikinci ders kilitli olmalı");
+  assert.equal(a.ev("planItems().day[2].t"), "Yeni ders: " + a.ev("LESSONS[0].t"));
+  assert.equal(a.ev("planItems().day[2].ok"), false);
+  // plan maddesine dokununca ilk ders açılır
+  a.ev("planGo(2); route()"); assert.equal(a.ev("pv.mode + ':' + pv.k"), "lesson:0");
+  // ilk derste bir öğe çalışılınca: ikinci ders açılır, plan maddesi bugün için tamam
+  a.ev(`itGrade("les:" + LESSONS[0].id + ":x", true)`);
+  assert.equal(a.ev("lesUnlocked(LESSONS[1])"), true);
+  assert.equal(a.ev("lesUnlocked(LESSONS[2])"), false);
+  assert.equal(a.ev("planItems().day[2].ok"), true);
+  a.ev(`pv = { mode: "lessons" }; location.hash = "#dersler"; route(); pv = { mode: "lessons" }; practice();`);
+  assert.equal(a.$$('[data-lock="1"]').length, a.ev("LESSONS.length") - 2);
+  // ayar: hepsi açık
+  a.ev(`location.hash = "#ayarlar"; route();`);
+  assert.ok(a.$("#setSeq"), "ayarlarda kilit bölümü yok");
+  a.ev(`S.set.seq = false`); assert.equal(a.ev("LESSONS.every(lesUnlocked)"), true);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
 test("yeni ders öncesi pekiştirme: tekrarı gelen ders varsa yeni dersler kilitli", () => {
   const st = { ...learnedState(LEARNED), tour: 1 }; st.it = { "les:zamir:انا": [3, 0, 2, 0], "les:zamir:انت": [3, 0, 2, 0] }; // tekrarı gelmiş öğeler
   const a = openApp({ state: st, hash: "dersler" });

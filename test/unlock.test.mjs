@@ -55,7 +55,7 @@ test("ana ekranda 'yeni açıldı' kartı; 'Sonra' bir daha göstermez, 'Metni a
 });
 
 test("dil bilgisi: kelime yokken alıştırma 'daha fazla kelime' der, yeterince kelimeyle 'Hazır' görünür", () => {
-  const a = openApp({ state: { v: 1, welcomed: true } });
+  const a = openApp({ state: { v: 1, welcomed: true, set: { seq: false } } });
   a.ev(`pvNext = { mode: "lessons" }; location.hash = "#" + tabOf(pvNext); route();`);
   assert.match(a.text(), /Alıştırma için daha fazla kelime öğren/);
   a.close();
