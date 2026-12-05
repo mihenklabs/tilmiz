@@ -191,50 +191,52 @@ const weakCount = () => { let n = 0; for (const k in S.p) if (!OFF(k) && STAR(S.
 const newGate = () => weakCount() >= WEAK_MAX;
 const newLimit = () => newGate() ? 0 : S.set.daily + S.day.bonus;
 let drillStar = 0; // Kelimelerim'den "bu yıldızdaki kelimeleri çalış"
-function drillPick() {
-  const nm = nowMin(); let best = null, bestDue = null;
-  for (const k in S.p) { if (OFF(k) || recent.includes(+k) || STAR(S.p[k][0]) !== drillStar) continue; const s = S.p[k];
-    if (s[1] <= nm) { if (bestDue === null || s[1] < S.p[bestDue][1]) bestDue = +k; } else if (best === null || s[1] < S.p[best][1]) best = +k; }
-  const id = bestDue ?? best ?? recent.find(i => S.p[i] && STAR(S.p[i][0]) === drillStar);
-  if (id === undefined || id === null) { toast("Bu kademede çalışılacak kelime kalmadı."); drillStar = 0; return null; }
-  return makeQ(id);
-}
+// Kelime tekrarı kuralları:
+// - Yıldız (kutu), kelime en son çalışıldığı günden FARKLI bir günde doğru bilinince artar (öğrenme adımları, kutu 1–2, hep ilerler).
+// - Doğru bilinen kelime o gün yeniden sorulmaz (S.day.ok); yalnızca o gün öğrenilen kelime (kutu 1–2) 2–3 kez sorulur.
+// - Yanlış bilinen ya da "Bilmiyorum" denen kelime birkaç kart sonra yeniden sorulur; o gün yıldızı artmaz.
+// - Önce tekrar zamanı gelenler, sonra ("Tekrara devam et" ya da yıldız kademesi çalışırken) diğerleri en zayıftan başlayarak sırayla.
+// S.p[id] = [kutu, sonraki tekrar (dk), doğru, yanlış, son çalışma (dk)]
+const lastStudy = s => s[4] !== undefined ? s[4] : s[1] - (INT[s[0]] || 0);
+const studiedToday = s => dayStr(new Date(lastStudy(s) * 60000)) === dayStr();
+const okToday = id => (S.day.ok || []).includes(+id);
+const leftToday = (f = () => true) => { let n = 0; const ok = new Set(S.day.ok || []); for (const k in S.p) if (!OFF(k) && !ok.has(+k) && f(+k)) n++; return n; };
+const drillLeft = () => leftToday(id => STAR(S.p[id][0]) === drillStar);
 function counts() {
   let learn = 0, known = 0, due = 0; const nm = nowMin();
   for (const k in S.p) { if (OFF(k)) continue; const s = S.p[k]; if (s[0] >= KNOWN) known++; else learn++; if (s[1] <= nm) due++; }
   return { learn, known, due };
 }
-let recent = [], sinceNew = 0, early = 0, cur = null;
+let recent = [], sinceNew = 0, more = false, cur = null, retry = [], cardNo = 0;
 let hist = [], viewing = null, advTimer = null;
 function pushHist(e) { hist.push(e); if (hist.length > 30) hist.shift(); }
 const secs = ok => +(ok ? S.set.okSec : S.set.badSec) || 0;
+const RETRY_GAP = 3; // yanlış bilinen kelime en az bu kadar kart sonra yeniden sorulur
 function pick() {
-  ensureDay();
-  if (drillStar) { const q = drillPick(); if (q) return q; }
-  const nm = nowMin(); const due = []; let learning = 0, soon = null;
+  ensureDay(); cardNo++;
+  const nm = nowMin(), okd = new Set(S.day.ok || []);
+  const usable = id => S.p[id] && !OFF(id) && !okd.has(id) && (!drillStar || STAR(S.p[id][0]) === drillStar);
+  retry = retry.filter(r => usable(r.id));
+  const rr = retry.find(r => r.at <= cardNo && !recent.includes(r.id));
+  if (rr) { retry.splice(retry.indexOf(rr), 1); return makeQ(rr.id); }
+  const inRetry = new Set(retry.map(r => r.id)), due = [], rest = []; let learning = 0;
   for (const k in S.p) {
-    if (OFF(k)) continue;
-    const s = S.p[k], id = +k;
+    if (OFF(k)) continue; const id = +k, s = S.p[k];
     if (s[0] <= 2) learning++;
-    if (recent.includes(id)) continue;
-    if (s[1] <= nm) due.push(id);
-    else if (s[0] <= 2 && (soon === null || s[1] < S.p[soon][1])) soon = id;
+    if (!usable(id) || recent.includes(id) || inRetry.has(id)) continue;
+    (s[1] <= nm ? due : rest).push(id);
   }
-  due.sort((a, b) => S.p[a][0] - S.p[b][0] || S.p[a][1] - S.p[b][1]);
-  const limit = newLimit();
-  const nid = nextNewId();
-  const canNew = nid !== null && S.day.n < limit && learning < 12;
+  const ord = (a, b) => S.p[a][0] - S.p[b][0] || S.p[a][1] - S.p[b][1];
+  due.sort(ord);
+  const nid = drillStar ? null : nextNewId();
+  const canNew = nid !== null && S.day.n < newLimit() && learning < 12;
   const intro = () => { sinceNew = 0; return { type: "intro", id: nid }; };
   if (due.length) { if (canNew && sinceNew >= 3) return intro(); sinceNew++; return makeQ(due[0]); }
-  if (soon !== null && (sinceNew < 2 || !canNew)) { sinceNew++; return makeQ(soon); }
   if (canNew) return intro();
-  if (soon !== null) { sinceNew++; return makeQ(soon); }
-  for (const id of recent) { const s = S.p[id]; if (s && !OFF(id) && (s[1] <= nm || s[0] <= 2)) return makeQ(id); }
-  if (early > 0) {
-    let best = null;
-    for (const k in S.p) { if (OFF(k) || recent.includes(+k)) continue; if (best === null || S.p[k][1] < S.p[best][1]) best = +k; }
-    if (best !== null) { early--; return makeQ(best); }
-  }
+  if ((more || drillStar) && rest.length) { rest.sort(ord); sinceNew++; return makeQ(rest[0]); }
+  if (retry.length) { const r = retry.find(x => !recent.includes(x.id)) || retry[0]; retry.splice(retry.indexOf(r), 1); return makeQ(r.id); }
+  if (drillStar) { toast("Bu kademedeki kelimelerin hepsini bugün çalıştın. Yarın yeniden sorulur."); drillStar = 0; return pick(); }
+  more = false;
   return { type: "done" };
 }
 const parts = s => s.split(/[,;]/).map(x => x.trim().toLocaleLowerCase("tr")).filter(Boolean);
@@ -261,18 +263,27 @@ function makeQ(id) {
 // Kartlarda dokunsal geri bildirim (Ayarlar → Titreşim)
 function buzz(ok) { try { if (S.set.hap !== false && navigator.vibrate) navigator.vibrate(ok ? 15 : [35, 50, 35]); } catch (e) {} }
 function grade(id, ok) {
-  buzz(ok);
-  const s = S.p[id];
+  buzz(ok); ensureDay();
+  const s = S.p[id], nm = nowMin();
   if (cur && cur.dir) { const d = S.ds[cur.dir] = S.ds[cur.dir] || { r: 0, w: 0 }; d[ok ? "r" : "w"]++; }
-  const earlyRev = s[0] >= 3 && s[1] > nowMin() && nowMin() - (s[1] - INT[s[0]]) < INT[s[0]] * 0.5;
-  if (ok && earlyRev) { s[2]++; ensureDay(); S.day.r++; markStudy(); logDay("r", 1); logDay("ok", 1); recent.push(id); if (recent.length > 2) recent.shift(); save(); return; }
-  if (ok) { s[0] = Math.min(8, s[0] + 1); s[2]++; } else { const st = STAR(s[0]); s[0] = st <= 1 ? 1 : STAR_FIRST[st - 1]; s[3]++; }
-  const iv = ok ? INT[s[0]] : 10; // yanlışta bir kademe düşer, 10 dk sonra yeniden sorulur
-  s[1] = nowMin() + (ok && s[0] >= 3 ? Math.round(iv * (0.9 + Math.random() * 0.2)) : iv);
-  ensureDay(); S.day.r++; markStudy(); logDay("r", 1); if (ok) logDay("ok", 1);
-  recent.push(id); if (recent.length > 2) recent.shift();
+  let up = false;
+  if (ok) {
+    up = s[0] < 3 || !studiedToday(s);
+    if (up) s[0] = Math.min(8, s[0] + 1);
+    s[2]++; s[1] = nm + (s[0] >= 3 ? Math.round(INT[s[0]] * (0.9 + Math.random() * 0.2)) : INT[s[0]]);
+    // öğrenme adımındaki kelime (o gün öğrenilen ya da yanlıştan dönen, kutu 1–2) birkaç kart sonra bir kez daha sorulur
+    if (s[0] < 3) retry = retry.filter(r => r.id !== +id).concat({ id: +id, at: cardNo + RETRY_GAP + 1 });
+    else S.day.ok = (S.day.ok || []).concat(+id);
+  } else {
+    const st = STAR(s[0]); s[0] = st <= 1 ? 1 : STAR_FIRST[st - 1]; s[3]++; s[1] = nm + 10; // bir kademe düşer
+    retry = retry.filter(r => r.id !== +id).concat({ id: +id, at: cardNo + RETRY_GAP + 1 });
+  }
+  s[4] = nm;
+  S.day.r++; markStudy(); logDay("r", 1); if (ok) logDay("ok", 1);
+  recent.push(+id); if (recent.length > 2) recent.shift();
   S.log[dayStr()].k = counts().known;
   save();
+  return up;
 }
 
 // ---------- views ----------
@@ -295,7 +306,7 @@ function study() {
   if (viewing !== null) return review();
   if (!cur) cur = pick();
   const fresh = !S.welcomed && !Object.keys(S.p).length;
-  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · ${fmt(listData(String(drillStar)).length)} kelime</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + unlockCard())) + (hist.length ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
+  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + unlockCard())) + (hist.length ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
   if (cur.type === "intro") {
     const w = W[cur.id];
     h += `<section class="tile card">
@@ -315,11 +326,11 @@ function study() {
       let cls = ""; if (a !== null) { if (j === cur.id) cls = "ok"; else if (j === a) cls = "no"; else cls = "dim"; }
       const x = W[j];
       return `<button class="${cls}" data-o="${j}" ${a !== null ? "disabled" : ""}>${cur.dir !== "tr" ? esc(x[2]) : `<span class="ar" lang="ar">${vz(x[0], j)}</span>`}</button>`;
-    }).join("")}</div>`;
+    }).join("")}</div>${a === null ? `<div class="links dunno"><button class="linkbtn" id="dunno">Bilmiyorum</button></div>` : ""}`;
     if (a !== null) {
       const ok = a === cur.id;
       h += `<div class="fb" role="status">
-        <div class="verdict ${ok ? "good" : "bad"}">${ok ? "Doğru!" + (s[0] >= 3 ? " Sonraki tekrar " + when(s[1]) + "." : " Biraz sonra tekrar soracağım.") : "Yanlış. Bu kelimeyi daha sık göreceksin."}</div>
+        <div class="verdict ${ok ? "good" : "bad"}">${ok ? "Doğru!" + (cur.up === false ? " Bugün yanlış yaptığın için yıldızı artmadı; yarın yeniden dene." : (s[0] < 3 ? " Biraz sonra bir kez daha soracağım." : " Bugün yeniden sorulmayacak.")) : (cur.dunno ? "Bilmiyorum dedin." : "Yanlış.") + " Birkaç kelime sonra yeniden soracağım."}</div>
         <span class="ar" lang="ar">${w[0]}</span>
         <div class="m">${esc(w[2])}</div>
         <div class="t">${esc(w[1])} ${lvl(s[0])}</div>
@@ -330,13 +341,13 @@ function study() {
       <div class="links">${secs(ok) ? `<button class="linkbtn" id="pause">${cur.paused ? "Otomatik geçiş durdu" : "Duraklat"}</button>` : ""}<button class="linkbtn" id="flag">Bu çeviri hatalı, bir daha gösterme</button></div>`;
     }
   } else {
-    const c = counts(), more = nextNewId() !== null;
+    const hasNew = nextNewId() !== null && !newGate(), left = leftToday();
     h += `<section class="tile done">
       <div class="ar" lang="ar">أَحْسَنْتَ</div>
       <p><b>Aferin!</b> Bugünkü yeni kelimeler ve bekleyen tekrarlar bitti.</p>
-      <p>${c.due ? "" : "Sonraki tekrarlar zamanı gelince burada olacak."}</p>
+      <p>${left ? `İstersen diğer kelimelerini de tekrar edebilirsin (${fmt(left)} kelime). Son çalıştığın günden sonra doğru bildiğin kelimenin yıldızı artar.` : "Bugün bütün kelimelerini çalıştın."}</p>
     </section>
-    <div class="row">${more ? `<button class="btn primary" id="more5">5 yeni kelime daha</button>` : ""}<button class="btn" id="early">Erken tekrar yap</button></div>`;
+    <div class="row">${hasNew ? `<button class="btn${left ? "" : " primary"}" id="more5">5 yeni kelime daha</button>` : ""}${left ? `<button class="btn primary" id="early">Tekrara devam et</button>` : ""}</div>`;
   }
   app.innerHTML = h;
   bindPlan(); bindUnlock();
@@ -346,8 +357,8 @@ function study() {
   const bk = $("#back"); if (bk) bk.onclick = () => { if (cur && cur.picked !== null && cur.picked !== undefined) cur.paused = true; viewing = hist.length - 1; render(); };
   if (cur.type === "intro") {
     const w = W[cur.id];
-    $("#start").onclick = () => { pushHist({ type: "intro", id: cur.id }); S.welcomed = 1; ensureDay(); S.p[cur.id] = [1, nowMin() + 1, 0, 0]; S.day.n++; markStudy(); logDay("n", 1); recent.push(cur.id); if (recent.length > 2) recent.shift(); save(); cur = pick(); render(); };
-    $("#knowit").onclick = () => { pushHist({ type: "intro", id: cur.id, known: true }); S.p[cur.id] = [6, nowMin() + INT[6], 1, 0]; save(); toast("“" + w[2] + "” iyi bildiklerine eklendi."); cur = pick(); render(); };
+    $("#start").onclick = () => { pushHist({ type: "intro", id: cur.id }); S.welcomed = 1; ensureDay(); S.p[cur.id] = [1, nowMin() + 1, 0, 0, nowMin()]; retry.push({ id: cur.id, at: cardNo + RETRY_GAP + 1 }); S.day.n++; markStudy(); logDay("n", 1); recent.push(cur.id); if (recent.length > 2) recent.shift(); save(); cur = pick(); render(); };
+    $("#knowit").onclick = () => { pushHist({ type: "intro", id: cur.id, known: true }); S.p[cur.id] = [6, nowMin() + INT[6], 1, 0, nowMin()]; save(); toast("“" + w[2] + "” iyi bildiklerine eklendi."); cur = pick(); render(); };
     if (S.set.auto && hasGesture) speak(w[0]);
     const wb = $("#wTest"); if (wb) wb.onclick = () => { S.welcomed = 1; save(); location.hash = "#gelisim"; setTimeout(() => { gv = { mode: "test" }; pt = null; growth(); }, 0); };
     const wa = $("#wAlf"); if (wa) wa.onclick = () => { S.welcomed = 1; save(); goPv({ mode: "alf" }); };
@@ -355,15 +366,17 @@ function study() {
   } else if (cur.type === "q") {
     if (cur.picked === null) {
       if ((cur.dir === "listen" || (cur.dir === "ar" && S.set.auto)) && hasGesture && !cur.spoke) { cur.spoke = true; speak(W[cur.id][0]); }
-      app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => {
-        cur.picked = +b.dataset.o; const ok = cur.picked === cur.id; fx(ok);
-        grade(cur.id, ok);
+      const answer = (picked, dunno) => {
+        cur.picked = picked; cur.dunno = dunno; const ok = picked === cur.id; if (!dunno) fx(ok);
+        cur.up = grade(cur.id, ok);
         pushHist({ type: "q", id: cur.id, dir: cur.dir, picked: cur.picked });
         cur.advAt = secs(ok) ? Date.now() + secs(ok) * 1000 : 0;
         if (S.set.auto && (cur.dir === "tr" || !ok)) speak(W[cur.id][0]);
         render();
         const n = $("#next"); if (n) n.focus({ preventScroll: true });
-      });
+      };
+      app.querySelectorAll("[data-o]").forEach(b => b.onclick = () => answer(+b.dataset.o, false));
+      const dn = $("#dunno"); if (dn) dn.onclick = () => answer(-1, true);
     } else {
       const go = () => { clearTimeout(advTimer); cur = pick(); render(); };
       $("#next").onclick = go;
@@ -378,7 +391,7 @@ function study() {
     }
   } else {
     const m = $("#more5"); if (m) m.onclick = () => { ensureDay(); S.day.bonus += 5; save(); cur = pick(); render(); };
-    $("#early").onclick = () => { early = 10; cur = pick(); if (cur.type === "done") toast("Henüz tekrar edilecek kelime yok."); render(); };
+    const ea = $("#early"); if (ea) ea.onclick = () => { more = true; cur = pick(); render(); };
   }
 }
 
@@ -418,7 +431,7 @@ function lists() {
   app.innerHTML = `<h2>Kelimelerim</h2>
   <p class="sub">Bildikçe kelime bir yıldız yükselir ve daha seyrek sorulur; bilemezsen bir yıldız düşer. ${stars(+listTab, +listTab)} kelimeler ${STAR_TXT[+listTab]} sorulur.</p>
   ${seg}
-  ${all.length ? `<button class="btn primary drillgo" id="drillGo">${stars(+listTab, +listTab)} ${fmt(all.length)} kelimeyi çalış</button>` : ""}
+  ${all.length ? (() => { const d = all.filter(i => S.p[i] && !okToday(i)).length; return d ? `<button class="btn primary drillgo" id="drillGo">${stars(+listTab, +listTab)} ${fmt(d)} kelimeyi çalış</button>` : `<p class="note mut">Bu kademedeki kelimelerin hepsini bugün doğru bildin; yarın yeniden sorulur.</p>`; })() : ""}
   ${+listTab <= 2 && newGate() ? `<p class="note gate">Pekiştirilmemiş kelimen çok. Yeni kelimeler, bunları pekiştirdikçe yeniden gelir.</p>` : ""}
   ${all.length ? `<input class="search" id="q" type="search" placeholder="Türkçe ya da Arapça ara" value="${esc(listQ)}" aria-label="Listede ara">` : ""}
   <div class="list">${ids.length ? ids.slice(0, listShown).map(i => {
@@ -2124,8 +2137,9 @@ function planItems() {
   ensureDay(); const c = counts(), e = (S.log || {})[dayStr()] || {}, limit = newLimit(), w = weekStats(), skd = skDue().length, wk = weakCount(), nl = skd ? -1 : nextLesson();
   return {
     day: [
-      { t: c.due ? `Bekleyen ${c.due} tekrarı bitir` : "Bekleyen tekrar yok", ok: c.due === 0 },
-      newGate() ? { t: "Pekiştirilmemiş kelimen çok: bugün yeni kelime yerine onları pekiştir", ok: false, drill: 1 } : { t: `${limit} yeni kelime öğren (${Math.min(S.day.n, limit)}/${limit})`, ok: S.day.n >= limit || nextNewId() === null },
+      newGate() ? { t: c.due ? `Bekleyen ${c.due} kelime tekrarını bitir (yeni kelimeler, zayıf kelimeler pekiştirilince açılır)` : "Bekleyen tekrar yok (yeni kelimeler, zayıf kelimeler pekiştirilince açılır)", ok: c.due === 0, w: 1 }
+        : { t: c.due ? `Bekleyen ${c.due} tekrarı bitir` : "Bekleyen tekrar yok", ok: c.due === 0, w: 1 },
+      ...(newGate() ? [] : [{ t: `${limit} yeni kelime öğren (${Math.min(S.day.n, limit)}/${limit})`, ok: S.day.n >= limit || nextNewId() === null, w: 2 }]),
       skd ? { t: `Ders tekrarı: ${skd} bölümün zamanı geldi`, ok: false, sk: 1 }
         : S.day.les ? { t: "Bugün dil bilgisi çalıştın", ok: true, sk: 1 }
         : nl >= 0 ? { t: `Yeni ders: ${LESSONS[nl].t}`, ok: false, sk: 1 }
@@ -2173,8 +2187,7 @@ function planGo(k) {
   if (k === undefined) { k = P.day.findIndex(x => !x.ok); if (k < 0) { const sg = suggest(); toast("Bugünkü planı tamamladın. " + sg.why); sg.go(); return; } }
   const it = P.day[k] || {};
   if (it.sk) { const id = skDue()[0]; if (id) { toast("Pekiştirme: " + skName(id)); skGo(id); return; } if (it.ok) { const sg = suggest(); toast(sg.why); sg.go(); return; } }
-  if (it.drill) { drillStar = 1; recent = []; cur = null; if (view !== "calis") location.hash = "#calis"; else study(); toCard(); return; }
-  if (k === 0 || k === 1) { if (k === 1 && S.day.n >= newLimit()) { S.day.bonus += 5; save(); cur = null; study(); } toCard(); return; }
+  if (it.w) { if (it.w === 2 && S.day.n >= newLimit()) { S.day.bonus += 5; save(); cur = null; study(); } else if (it.w === 1 && it.ok && leftToday()) { more = true; cur = null; } toCard(); return; }
   const sg = suggest(true); toast(sg.why); sg.go();
 }
 function bindPlan() {

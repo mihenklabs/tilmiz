@@ -120,15 +120,16 @@ test("dersler sırayla açılır; plan hiç ders çalışılmamışsa ilk dersi 
   a.ev(`S.it = {}`);
   assert.equal(a.ev("lesUnlocked(LESSONS[0])"), true);
   assert.equal(a.ev("lesUnlocked(LESSONS[1])"), false, "ikinci ders kilitli olmalı");
-  assert.equal(a.ev("planItems().day[2].t"), "Yeni ders: " + a.ev("LESSONS[0].t"));
-  assert.equal(a.ev("planItems().day[2].ok"), false);
+  const LI = a.ev("planItems().day.findIndex(x => x.sk)");
+  assert.equal(a.ev(`planItems().day[${LI}].t`), "Yeni ders: " + a.ev("LESSONS[0].t"));
+  assert.equal(a.ev(`planItems().day[${LI}].ok`), false);
   // plan maddesine dokununca ilk ders açılır
-  a.ev("planGo(2); route()"); assert.equal(a.ev("pv.mode + ':' + pv.k"), "lesson:0");
+  a.ev(`planGo(${LI}); route()`); assert.equal(a.ev("pv.mode + ':' + pv.k"), "lesson:0");
   // ilk derste bir öğe çalışılınca: ikinci ders açılır, plan maddesi bugün için tamam
   a.ev(`itGrade("les:" + LESSONS[0].id + ":x", true)`);
   assert.equal(a.ev("lesUnlocked(LESSONS[1])"), true);
   assert.equal(a.ev("lesUnlocked(LESSONS[2])"), false);
-  assert.equal(a.ev("planItems().day[2].ok"), true);
+  assert.equal(a.ev(`planItems().day[${LI}].ok`), true);
   a.ev(`pv = { mode: "lessons" }; location.hash = "#dersler"; route(); pv = { mode: "lessons" }; practice();`);
   assert.equal(a.$$('[data-lock="1"]').length, a.ev("LESSONS.length") - 2);
   // ayar: hepsi açık
@@ -174,19 +175,98 @@ test("alıştırmada yanlış soru birkaç soru sonra yeniden gelir; puan ilk de
   a.close();
 });
 
-test("1★+2★ kelime 50'yi geçince yeni kelime verilmez; plan 1★ pekiştirmeyi gösterir", () => {
+test("1★+2★ kelime 50'yi geçince yeni kelime verilmez; planda kelime tekrarı tek madde", () => {
   const ids = Array.from({ length: 60 }, (_, i) => i);
   const st = learnedState(ids, 3); st.tour = 1;
+  for (const k in st.p) st.p[k][1] = 0; // hepsinin tekrarı gelmiş
   const a = openApp({ state: st });
   assert.equal(a.ev("newGate()"), true);
   assert.equal(a.ev("newLimit()"), 0);
   assert.match(a.text(), /Bugünün planı/);
-  assert.equal(a.ev(`planItems().day[1].drill`), 1);
+  assert.equal(a.ev("planItems().day.filter(x => x.w).length"), 1, "kelime için tek madde olmalı");
+  assert.match(a.ev("planItems().day[0].t"), /Bekleyen 60 kelime tekrarını bitir/);
+  assert.doesNotMatch(a.text(), /Pekiştirilmemiş kelimen çok/);
+  a.close();
+});
+
+test("kelime tekrarı: doğru bilinen o gün yeniden sorulmaz; yanlış birkaç kart sonra gelir ve yıldızı artmaz; yıldız ertesi gün artar", () => {
+  const ids = Array.from({ length: 10 }, (_, i) => i);
+  const st = learnedState(ids, 4); st.tour = 1;
+  const a = openApp({ state: st });
+  // hepsinin tekrarı gelmiş, son çalışma 2 gün önce
+  a.ev(`const nm = nowMin(); for (const k in S.p) S.p[k] = [4, nm - 30, 1, 0, nm - 2 * 1440]; recent = []; retry = []; cur = null; S.day.ok = []; S.day.n = 999;`);
+  const next = () => a.ev(`(() => { const q = pick(); return q.type === "q" ? q.id : q.type; })()`);
+  const first = next();
+  assert.equal(a.ev(`grade(${first}, false)`), false); // yanlış: kademe düşer
+  assert.equal(a.ev(`S.p[${first}][0]`), 1);
+  const seen = [];
+  for (let i = 0; i < 3; i++) { const q = next(); seen.push(q); a.ev(`grade(${q}, true)`); }
+  assert.ok(!seen.includes(first), "yanlış kelime hemen sorulmamalı: " + seen);
+  assert.ok(seen.every(q => a.ev(`S.p[${q}][0]`) === 5), "2 gün sonra doğru bilinen kelimenin kutusu artmalı");
+  const back = next(); assert.equal(back, first, "yanlış kelime birkaç kart sonra yeniden gelmeli");
+  a.ev(`grade(${first}, true)`);
+  // aynı gün yanlıştan sonra doğru: yıldız artmaz (1★ kalır); öğrenme adımında olduğu için bir kez daha sorulur
+  assert.equal(a.ev(`STAR(S.p[${first}][0])`), 1);
+  assert.equal(a.ev(`S.p[${first}][0]`), 2);
+  // kalan kelimeler birer kez, sonra bitti; doğru bilinenler o gün yeniden gelmez
+  const rest = [];
+  for (let i = 0; i < 20; i++) { const q = next(); if (q === "done") break; rest.push(q); a.ev(`grade(${q}, true)`); }
+  assert.equal(rest.filter(q => q === first).length, 1, "öğrenme adımındaki kelime bir kez daha gelmeli: " + rest);
+  const all = [...seen, ...rest.filter(q => q !== first), first];
+  assert.equal(new Set(all).size, all.length, "aynı kelime iki kez doğru sorulmamalı: " + all);
+  assert.equal(new Set(all).size, 10);
+  assert.equal(next(), "done");
+  // aynı gün kutu 4'teki bir kelime yanlıştan sonra doğru bilinirse kutu artmaz
+  a.ev(`S.p[0] = [5, nowMin() - 1, 1, 1, nowMin() - 5]; S.day.ok = S.day.ok.filter(i => i !== 0);`);
+  assert.equal(a.ev(`grade(0, true)`), false);
+  assert.equal(a.ev(`S.p[0][0]`), 5);
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("o gün öğrenilen kelime gün içinde 2 kez daha sorulur, sonra o gün sorulmaz", () => {
+  const st = learnedState([], 4); st.tour = 1;
+  const a = openApp({ state: st });
+  a.ev(`S.set.daily = 1; cur = null;`);
+  const q0 = a.ev(`(() => { cur = pick(); return cur.type; })()`); assert.equal(q0, "intro");
+  const nid = a.ev("cur.id");
+  a.click("#start");
+  const asked = [];
+  for (let i = 0; i < 12; i++) { const t = a.ev("cur.type"); if (t !== "q") break; asked.push(a.ev("cur.id")); a.click(`.opts button[data-o="${a.ev("cur.id")}"]`); a.click("#next"); }
+  assert.equal(asked.filter(x => x === nid).length, 2, "yeni kelime 2 kez sorulmalı: " + asked);
+  assert.equal(a.ev(`S.p[${nid}][0]`), 3);
+  assert.equal(a.ev("cur.type"), "done");
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("kelime kartı: Bilmiyorum yanlış sayılır, doğru cevabı gösterir, ses çalmaz; Tekrara devam et zamanı gelmemişleri de sorar", () => {
+  const ids = Array.from({ length: 6 }, (_, i) => i);
+  const st = learnedState(ids, 6); st.tour = 1; // tekrarı ileride
+  st.p[0][1] = 0; // biri gelmiş
+  const a = openApp({ state: st });
+  a.ev(`S.day.n = 999; cur = null; drill = true; study();`);
+  assert.equal(a.ev("cur.id"), 0);
+  assert.ok(a.$("#dunno"), "Bilmiyorum yok");
+  a.click("#dunno");
+  assert.match(a.text(), /Bilmiyorum dedin/);
+  assert.equal(a.ev("S.p[0][3]"), 1);
+  assert.ok(a.$(".opts button.ok"), "doğru cevap gösterilmeli");
+  a.click("#next");
+  // 0 tekrar sırasında: başka kelime yoksa yine gelir; doğru bilinince bitti ekranı ve "Tekrara devam et"
+  for (let i = 0; i < 5 && a.ev("cur.type") === "q"; i++) { a.click(`.opts button[data-o="${a.ev("cur.id")}"]`); a.click("#next"); }
+  assert.equal(a.ev("cur.type"), "done");
+  assert.ok(a.$("#early"), "Tekrara devam et yok");
+  a.click("#early");
+  assert.equal(a.ev("cur.type"), "q");
+  assert.notEqual(a.ev("cur.id"), 0);
+  assert.deepEqual(a.errors, []);
   a.close();
 });
 
 test("Kelimelerim: yıldız kademesindeki kelimeleri çalış düğmesi o kademeden sorar", () => {
   const st = learnedState([1, 2, 3, 4, 5, 6], 6); st.tour = 1; // 3★
+  for (const k in st.p) st.p[k][1] = 0; // tekrarı gelmiş
   const a = openApp({ state: st, hash: "kelimelerim" });
   a.ev(`listTab = "3"; lists();`);
   a.click("#drillGo");
