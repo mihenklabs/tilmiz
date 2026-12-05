@@ -846,10 +846,11 @@ function itGrade(key, ok) {
   S.it[key] = s;
 }
 function itStats(prefix) {
-  const nm = nowMin(), c = [0, 0, 0, 0, 0]; let n = 0, sum = 0, due = 0, dueAt = Infinity, seen = 0;
-  for (const k in S.it || {}) { if (!k.startsWith(prefix)) continue; const s = S.it[k]; if (!s[0]) continue; n++; const st = STAR(s[0]); c[st]++; sum += st; if (s[1] <= nm) due++; if (s[1] < dueAt) dueAt = s[1]; if (s[2]) seen++; }
+  const nm = nowMin(), c = [0, 0, 0, 0, 0]; let n = 0, sum = 0, due = 0, rdue = 0, dueAt = Infinity, seen = 0;
+  for (const k in S.it || {}) { if (!k.startsWith(prefix)) continue; const s = S.it[k]; if (!s[0]) continue; n++; const st = STAR(s[0]); c[st]++; sum += st; if (s[1] <= nm) { due++; if (s[0] >= 3 || s[1] <= nm - 480) rdue++; } if (s[1] < dueAt) dueAt = s[1]; if (s[2]) seen++; }
   if (dueAt >= FOREVER) dueAt = Infinity;
-  return { n, star: n ? Math.max(1, Math.floor(sum / n + 0.25)) : 0, c, due, dueAt, seen };
+  // rev: bölüm düzeyinde tekrar gerekir mi? Az önce çalışılan (1 dk/10 dk) öğeler sayılmaz; öğelerin en az dörtte biri gelmiş olmalı
+  return { n, star: n ? Math.max(1, Math.floor(sum / n + 0.25)) : 0, c, due, rdue, rev: n > 0 && rdue >= Math.max(2, Math.ceil(n / 4)), dueAt, seen };
 }
 // Alıştırma soruları: birkaç aday soru üretilir, öğesi tekrarı gelmiş / zayıf / yeni olan seçilir
 function adaptiveGen(base, prefix) {
@@ -880,7 +881,7 @@ function itSummary(prefix, title) {
 let cjFocus = 0; // Becerilerim'den belirli bir fiilin çekimlerini çalışmak için
 // Birleşik beceri listesi: dersler/telaffuz/Elifbâ/fiiller öğelerinden, ayet-hadis ve diyaloglar bölüm notundan
 function skillList() {
-  const out = [], add = (id, name, kind, st) => { if (st.n) out.push({ id, name, kind, star: st.star, due: st.due > 0, dueAt: st.dueAt, n: st.n, c: st.c }); };
+  const out = [], add = (id, name, kind, st) => { if (st.n) out.push({ id, name, kind, star: st.star, due: st.rev, dueAt: st.dueAt, n: st.n, c: st.c }); };
   for (const L of LESSONS) add("les:" + L.id, L.t, "les", itStats("les:" + L.id + ":"));
   if (typeof ALF_EX !== "undefined") for (const k of ALF_EX) add("alf:" + k, (typeof ALF_NAME !== "undefined" && ALF_NAME[k]) || k, "alf", itStats("alf:" + k + ":"));
   return out;
@@ -902,10 +903,8 @@ function lesUnlockAsk(L) {
 function lesGate() {
   if (S.set.seq === false) return null;
   const st = LESSONS.filter(lesStarted).map(L => [L, itStats("les:" + L.id + ":")]);
-  const due = st.filter(([, x]) => x.due > 0);
+  const due = st.filter(([, x]) => x.rev);
   if (due.length) return { why: due.length === 1 ? `“${due[0][0].t}” dersinde tekrar zamanı gelen öğeler var` : `${due.length} derste tekrar zamanı gelen öğeler var`, L: due[0][0] };
-  const weak = st.filter(([, x]) => x.star < 2);
-  if (weak.length >= 3) return { why: `${weak.length} dersin öğeleri henüz ortalama 2 yıldıza çıkmadı`, L: weak[0][0] };
   return null;
 }
 const verbPool = () => Object.keys(CJ).map(Number).filter(learned);
@@ -2130,7 +2129,7 @@ function suggest(practiceOnly) {
   if (!practiceOnly && c.due > 0) return { why: `${c.due} kelime tekrar bekliyor; önce onları bitirmek hafızayı en çok güçlendirir.`, go: () => { location.hash = "#calis"; } };
   if (!practiceOnly && S.day.n < limit && nextNewId() !== null) return { why: "Bugünkü yeni kelimelerin tamamlanmadı.", go: () => { location.hash = "#calis"; } };
   if (skDue().length) { const id = skDue()[0]; return { why: `“${skName(id)}” bölümünün tekrar zamanı geldi; pekiştirmek yıldızını artırır.`, go: () => skGo(id) }; }
-  if (!lesGate()) for (let k = 0; k < LESSONS.length; k++) { const L = LESSONS[k]; if (lesStarted(L)) continue; let q = null; try { q = L.q(); } catch (e) { q = null; } if (q) return { why: `Sıradaki dil bilgisi konun: “${L.t}”. Öğrendiğin kelimeler bu ders için yeterli.`, go: () => goPv({ mode: "lesson", k }) }; break; }
+  if (!lesGate()) for (let k = 0; k < LESSONS.length; k++) { const L = LESSONS[k]; if (lesStarted(L)) continue; if (lessonReady(L)) return { why: `Sıradaki dil bilgisi konun: “${L.t}”. Öğrendiğin kelimeler bu ders için yeterli.`, go: () => goPv({ mode: "lesson", k }) }; break; }
   for (const k of TXV) if (S.tb[k] === undefined && textReady(TX[k]).ready) return { why: `“${TX[k].t}” metnindeki kelimelerin çoğunu artık biliyorsun; kendin okumayı dene.`, go: () => goPv({ mode: "text", k }) };
   const mods = [["Cümle pratiği", S.md.sent, () => startQuiz({ mod: "sent", gen: sentQ, need: "birkaç öğrenilmiş isim, sıfat ve fiil", backLabel: "Pratik", back: () => { pv = { mode: "hub" }; practice(); } }), () => sentPool().length >= 4],
     ["Fiil çekimi", S.cj, () => { cq = null; goPv({ mode: "conj" }); }, () => verbPool().length >= 3],
@@ -2394,7 +2393,7 @@ function skillsView() {
   <p class="sub">Dil bilgisi dersleri ve Elifbâ. Her bölümün yıldızı, içindeki kelime ve formların ortalamasıdır; ayrıntısı ders sayfasındaki tablolarda görünür.</p>
   <div class="seg stseg" role="group" aria-label="Beceri kademesi"><button data-st="due" aria-pressed="${skTab === "due"}">🔁<b>${T.due.length}</b></button>${[1, 2, 3, 4].map(n => `<button data-st="${n}" aria-pressed="${String(skTab) === String(n)}">${stars(n, n)}<b>${T[n].length}</b></button>`).join("")}</div>
   ${list.length ? `<button class="btn primary drillgo" data-sk="${esc(list[0].id)}">${skTab === "due" ? "Tekrarı gelenle başla" : "Pekiştir"}: ${esc(list[0].name)}</button>` : ""}
-  <div class="list">${list.length ? list.map(x => `<button class="vrow" data-sk="${esc(x.id)}"><div><div class="m">${esc(x.name)} ${stars(x.star)}</div><div class="t">${KN[x.kind]} · ${x.due ? "tekrar zamanı geldi" : x.dueAt === Infinity ? "tamamlandı" : "sonraki tekrar " + when(x.dueAt)}</div></div></button>`).join("")
+  <div class="list">${list.length ? list.map(x => `<button class="vrow" data-sk="${esc(x.id)}"><div><div class="m">${esc(x.name)} ${stars(x.star)}</div><div class="t">${KN[x.kind]} · ${x.due ? "tekrar zamanı geldi" : x.dueAt === Infinity ? "tamamlandı" : x.dueAt <= nm ? "birkaç öğesinin tekrarı geldi" : "sonraki tekrar " + when(x.dueAt)}</div></div></button>`).join("")
     : `<div class="empty">${skTab === "due" ? "Şu an tekrar zamanı gelen bölüm yok." : all.length ? "Bu kademede bölüm yok." : "Henüz çalıştığın bölüm yok. Dersler sekmesindeki alıştırmaları çözdükçe burada yıldızlarıyla görünür."}</div>`}</div>`;
   app.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { skTab = b.dataset.st; skillsView(); });
   app.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => skGo(b.dataset.sk));

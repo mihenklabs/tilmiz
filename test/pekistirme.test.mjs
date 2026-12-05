@@ -96,6 +96,24 @@ test("fiil çekimi: her fiil+zaman+şahıs ayrı yıldız", () => {
   a.close();
 });
 
+test("öneri: az önce çalışılan ya da tekrarı gerekmeyen derslerden sonra sıradaki ders önerilir", () => {
+  const st = { ...learnedState(LEARNED), tour: 1 };
+  const a = openApp({ state: st, hash: "calis" });
+  // ilk 3 ders çalışılmış: öğeler henüz 1★ (2★'nin altında), birkaçı kısa aralıkla (1–10 dk) az önce gelmiş, biri günlük tekrarda
+  a.ev(`S.it = {}; const nm = nowMin(); for (const L of LESSONS.slice(0, 3)) { for (let i = 0; i < 8; i++) S.it["les:" + L.id + ":w" + i] = [i < 3 ? 2 : 3, i < 3 ? nm - 5 : i === 3 ? nm - 60 : nm + 1440, 1, 0]; }`);
+  assert.equal(a.ev("lesGate()"), null, "kapı kapanmamalı");
+  assert.equal(a.ev("skDue().length"), 0);
+  const s = a.ev("suggest(true).why");
+  assert.match(s, /Sıradaki dil bilgisi konun/, s);
+  assert.doesNotMatch(s, /tekrar zamanı/);
+  // öğelerin çoğunun günlük tekrarı gelince tekrar önerilir
+  a.ev(`const nm = nowMin(); for (const k in S.it) if (k.startsWith("les:" + LESSONS[0].id + ":")) S.it[k] = [4, nm - 100, 2, 0];`);
+  assert.match(a.ev("suggest(true).why"), /tekrar zamanı/);
+  assert.ok(a.ev("lesGate()"));
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
 test("yeni ders öncesi pekiştirme: tekrarı gelen ders varsa yeni dersler kilitli", () => {
   const st = { ...learnedState(LEARNED), tour: 1 }; st.it = { "les:zamir:انا": [3, 0, 2, 0], "les:zamir:انت": [3, 0, 2, 0] }; // tekrarı gelmiş öğeler
   const a = openApp({ state: st, hash: "dersler" });
@@ -156,7 +174,7 @@ test("Kelimelerim: yıldız kademesindeki kelimeleri çalış düğmesi o kademe
 });
 
 test("Gelişim → Becerilerim sekmesi yıldızlarla listeler", () => {
-  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, it: { "les:zamir:انا": [5, 0, 3, 0], "les:zamir:انت": [6, 9e9, 4, 0] } }, hash: "beceriler" });
+  const a = openApp({ state: { v: 1, welcomed: true, tour: 1, tb: { 0: 9 }, it: { "les:zamir:انا": [5, 0, 3, 0], "les:zamir:انت": [6, 0, 4, 0] } }, hash: "beceriler" });
   assert.match(a.text(), /Becerilerim/);
   assert.ok(a.$('[data-gt="beceriler"][aria-pressed="true"]'));
   assert.ok(a.$$(".list .vrow").length >= 1);
