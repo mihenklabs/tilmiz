@@ -257,9 +257,16 @@ test("kelime kartı: Bilmiyorum yanlış sayılır, doğru cevabı gösterir, se
   for (let i = 0; i < 5 && a.ev("cur.type") === "q"; i++) { a.click(`.opts button[data-o="${a.ev("cur.id")}"]`); a.click("#next"); }
   assert.equal(a.ev("cur.type"), "done");
   assert.ok(a.$("#early"), "Tekrara devam et yok");
+  assert.ok(a.$("#goHome") && a.$("#goDaily"), "Ana sayfaya dön / Günlük egzersizlere devam et yok");
   a.click("#early");
   assert.equal(a.ev("cur.type"), "q");
   assert.notEqual(a.ev("cur.id"), 0);
+  assert.ok(a.$("#moreEnd"), "ek tekrarda Tekrarı bitir yok");
+  a.click("#moreEnd");
+  assert.equal(a.ev("cur.type"), "done");
+  assert.equal(a.ev("more"), false);
+  a.click("#goHome");
+  assert.ok(a.$("#planD[open]"), "ana sayfada plan açık olmalı");
   assert.deepEqual(a.errors, []);
   a.close();
 });

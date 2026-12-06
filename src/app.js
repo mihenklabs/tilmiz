@@ -306,7 +306,7 @@ function study() {
   if (viewing !== null) return review();
   if (!cur) cur = pick();
   const fresh = !S.welcomed && !Object.keys(S.p).length;
-  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + unlockCard())) + (hist.length ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
+  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + unlockCard())) + (hist.length ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
   if (cur.type === "intro") {
     const w = W[cur.id];
     h += `<section class="tile card">
@@ -347,11 +347,15 @@ function study() {
       <p><b>Aferin!</b> Bugünkü yeni kelimeler ve bekleyen tekrarlar bitti.</p>
       <p>${left ? `İstersen diğer kelimelerini de tekrar edebilirsin (${fmt(left)} kelime). Son çalıştığın günden sonra doğru bildiğin kelimenin yıldızı artar.` : "Bugün bütün kelimelerini çalıştın."}</p>
     </section>
-    <div class="row">${hasNew ? `<button class="btn${left ? "" : " primary"}" id="more5">5 yeni kelime daha</button>` : ""}${left ? `<button class="btn primary" id="early">Tekrara devam et</button>` : ""}</div>`;
+    <div class="row">${hasNew ? `<button class="btn${left ? "" : " primary"}" id="more5">5 yeni kelime daha</button>` : ""}${left ? `<button class="btn primary" id="early">Tekrara devam et</button>` : ""}</div>
+    <div class="row"><button class="btn" id="goHome">Ana sayfaya dön</button><button class="btn" id="goDaily">Günlük egzersizlere devam et</button></div>`;
   }
   app.innerHTML = h;
   bindPlan(); bindUnlock();
   const de = $("#drillEnd"); if (de) de.onclick = () => { drillStar = 0; cur = null; study(); };
+  const me = $("#moreEnd"); if (me) me.onclick = () => { more = false; retry = []; cur = pick(); study(); };
+  const gh = $("#goHome"); if (gh) gh.onclick = () => { drill = false; more = false; planOpen = true; study(); window.scrollTo(0, 0); };
+  const gd = $("#goDaily"); if (gd) gd.onclick = () => { drill = false; planGo(); };
   if (!fresh && !S.tour && !tourOn) { tourOn = true; setTimeout(startTour, 350); }
   // events
   const bk = $("#back"); if (bk) bk.onclick = () => { if (cur && cur.picked !== null && cur.picked !== undefined) cur.paused = true; viewing = hist.length - 1; render(); };
