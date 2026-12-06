@@ -5,7 +5,8 @@
 //   <id>/index.<ver>.json  {"metin": [parça, bayt_başı, uzunluk], ...}   (metin: boşlukları tekleştirilmiş harekeli Arapça)
 //   <id>/p<n>.<ver>.bin   art arda eklenmiş Ogg Opus dosyaları (tools/tts/synth_pack.py --bundle üretir)
 // İndirilen dosyalar Cache Storage'da (SES_CACHE) durur; internetsiz çalışır. Paket yoksa cihazın metin okuma sesi kullanılır.
-const SES_BASE = "{{SES_URL}}";
+// Yerel denemede (localhost) paketler tools/serve.mjs üzerinden D:/Tilmiz/tilmiz-ses klasöründen gelir
+const SES_BASE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.origin + "/tilmiz-ses/" : "{{SES_URL}}";
 const SES_CACHE = "tilmiz-ses-v1";
 const SES_OK = !IN_CLAUDE && /^https?:\/\//.test(SES_BASE) && "caches" in window;
 let sesPacks = null, sesBusy = null; // sesBusy: {id, done, total}

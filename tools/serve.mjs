@@ -20,6 +20,9 @@ http.createServer((req, res) => {
   // Çeviri paketi deposunun yerel kopyası (D:/Tilmiz/tilmiz-ceviri): /tilmiz-ceviri/ altında
   const cev = path.resolve(dist, "../../Tilmiz/tilmiz-ceviri");
   if (p.startsWith("/tilmiz-ceviri/") && fs.existsSync(cev)) { root = cev; p = p.slice("/tilmiz-ceviri".length); }
+  // Ses paketlerinin yerel kopyası (D:/Tilmiz/tilmiz-ses): /tilmiz-ses/ altında
+  const ses = path.resolve(dist, "../../Tilmiz/tilmiz-ses");
+  if (p.startsWith("/tilmiz-ses/") && fs.existsSync(ses)) { root = ses; p = p.slice("/tilmiz-ses".length); }
   if (pages) { if (p.startsWith("/" + repo + "/")) p = p.slice(repo.length + 1); else root = path.join(dist, "root"); }
   const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end("404"); }
