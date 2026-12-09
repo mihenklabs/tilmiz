@@ -5,4 +5,15 @@
     "package_name": "{{PACKAGE_ID}}",
     "sha256_cert_fingerprints": {{FINGERPRINTS}}
   }
+},
+{
+  "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.use_as_origin"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.mihenklabs.tilmiz.osmanlica",
+    "sha256_cert_fingerprints": [
+      "C6:E0:0B:E3:72:DD:CC:DF:3C:01:9A:7D:4E:5F:67:09:CE:57:62:B5:FD:2A:A1:39:03:AE:8C:CB:94:B9:84:42",
+      "9E:45:DC:7D:18:F3:66:8C:0E:12:9D:B0:57:CF:5F:C6:FA:2A:31:C8:E1:D0:74:BA:9D:53:95:B9:72:44:E4:E9"
+    ]
+  }
 }]
