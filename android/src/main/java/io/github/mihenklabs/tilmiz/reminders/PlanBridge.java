@@ -3,6 +3,7 @@
 // getCustomTabsCallback() ile bu geri çağırma eklenir. Kaynak: Chrome "PostMessage for TWA".
 package io.github.mihenklabs.tilmiz.reminders;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.net.Uri;
@@ -21,7 +22,11 @@ import static androidx.browser.customtabs.CustomTabsService.RELATION_USE_AS_ORIG
 
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 
 import io.github.mihenklabs.tilmiz.R;
 
@@ -32,10 +37,13 @@ public class PlanBridge extends CustomTabsCallback {
     private Object launcher; // TwaLauncher: oturum yalnızca onun içinde tutuluyor
     private boolean requested;
     private boolean channelRequested;
+    // Uygulama içi değerlendirme penceresi bir Activity ister; TWA açıkken LauncherActivity görev yığınında kalır
+    private final WeakReference<Activity> activity;
 
     public PlanBridge(Context ctx, @Nullable CustomTabsCallback inner) {
         this.ctx = ctx.getApplicationContext();
         this.inner = inner;
+        this.activity = new WeakReference<>(ctx instanceof Activity ? (Activity) ctx : null);
     }
 
     public void setLauncher(Object launcher) { this.launcher = launcher; warmup(); }
@@ -113,6 +121,8 @@ public class PlanBridge extends CustomTabsCallback {
         CustomTabsSession s = session();
         if (s == null) return;
         s.postMessage("tilmiz-native-hello", null);
+        // Sayfa bu sürümün neleri desteklediğini öğrensin (eski sürümlerde bu mesaj yok → sayfa Play bağlantısına düşer)
+        s.postMessage("{\"type\":\"caps\",\"review\":1}", null);
         // Uygulama kapalıyken gösterilen bildirimleri web tarafına bildir (işe yarayıp yaramadığını öğrensin)
         for (String m : Reminders.takeShown(ctx)) s.postMessage(m, null);
     }
@@ -122,9 +132,28 @@ public class PlanBridge extends CustomTabsCallback {
         if (inner != null) inner.onPostMessage(message, extras);
         try {
             JSONObject m = new JSONObject(message);
-            if ("tilmiz-plan".equals(m.optString("type"))) Reminders.savePlanAndSchedule(ctx, m);
+            String type = m.optString("type");
+            if ("tilmiz-plan".equals(type)) Reminders.savePlanAndSchedule(ctx, m);
+            else if ("tilmiz-review".equals(type)) new Handler(Looper.getMainLooper()).post(this::review);
         } catch (Exception e) {
             Log.w(TAG, "geçersiz mesaj", e);
+        }
+    }
+
+    // Google Play uygulama içi değerlendirme: yıldız ve yorum doğrudan Play'e gider. Google kotası dolmuşsa
+    // pencere hiç açılmayabilir (bilerek; sayfa bu yüzden önüne düğme koymaz).
+    private void review() {
+        Activity a = activity.get();
+        if (a == null) { Log.w(TAG, "değerlendirme: Activity yok"); return; }
+        try {
+            ReviewManager rm = ReviewManagerFactory.create(a);
+            rm.requestReviewFlow().addOnCompleteListener(t -> {
+                if (!t.isSuccessful()) { Log.w(TAG, "değerlendirme isteği başarısız", t.getException()); return; }
+                Activity b = activity.get();
+                if (b != null) rm.launchReviewFlow(b, t.getResult());
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "değerlendirme açılamadı", e);
         }
     }
 

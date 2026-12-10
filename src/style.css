@@ -292,6 +292,10 @@ nav.tabs a[aria-current="page"]{color:var(--tile)}
 .note.ok{color:var(--tile)}
 .unlock{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--tile);border-radius:16px;padding:14px 16px;margin:12px 0}
 .unlock p{margin:6px 0 10px;color:var(--muted)}
+.nudge{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent,var(--tile));border-radius:16px;padding:14px 16px;margin:12px 0}
+.nudge p{margin:6px 0 10px;color:var(--muted)}
+.nudge .links{margin-top:6px}
+.nudge a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 /* Telaffuz */
 .lesson-tip{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;line-height:1.55}
 .pairs{display:flex;flex-direction:column;gap:10px;margin:12px 0}

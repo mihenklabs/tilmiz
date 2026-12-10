@@ -18,7 +18,7 @@ export function loadParts() {
   const tpl = read("src/index.html");
   const css = read("src/style.css");
   // src/notify.js (hatırlatmalar), voice.js (sesli pratik), pron.js (telaffuz), sespack.js (ses paketleri) yönlendiriciden hemen önce eklenir
-  const mods = ["notify", "voice", "pron", "sespack", "ceviri"].map(m => read(`src/${m}.js`)).join("\n");
+  const mods = ["notify", "nudge", "voice", "pron", "sespack", "ceviri"].map(m => read(`src/${m}.js`)).join("\n");
   const js = read("src/app.js").replace("// ---------- router ----------\n", mods + "\n// ---------- router ----------\n");
   const order = JSON.parse(read("data/_order.json"));
   const data = {};

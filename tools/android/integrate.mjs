@@ -76,7 +76,13 @@ export function integrate(proj) {
 ` + a],
   ]);
 
-  // 3) Yayın imzası: anahtar ve şifre depoda değil, ortam değişkenlerinde (tools/android/release.ps1 sorar)
+  // 3) Google Play uygulama içi değerlendirme kitaplığı (PlanBridge.review)
+  patch(path.join(proj, "app/build.gradle"), [
+    ["com.google.android.play:review", "dependencies {\n",
+      a => a + "    implementation 'com.google.android.play:review:2.0.2'\n"],
+  ]);
+
+  // 4) Yayın imzası: anahtar ve şifre depoda değil, ortam değişkenlerinde (tools/android/release.ps1 sorar)
   patch(path.join(proj, "app/build.gradle"), [
     ["TILMIZ_KEYSTORE", "    buildTypes {\n        release {\n",
       a => `    signingConfigs {

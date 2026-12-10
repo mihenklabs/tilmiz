@@ -181,7 +181,7 @@ window.addEventListener("message", e => {
   natPort = e.ports[0];
   natPort.onmessage = m => {
     if (m.data === "tilmiz-native-hello") { sendPlan(); if (view === "ayarlar") render(); return; }
-    try { const d = JSON.parse(m.data); if (d.type === "shown") remShown(d.tag, d.at); } catch (x) {}
+    try { const d = JSON.parse(m.data); if (d.type === "shown") remShown(d.tag, d.at); else natCapsMsg(d); } catch (x) {}
   };
   sendPlan();
   if (view === "ayarlar") render();
