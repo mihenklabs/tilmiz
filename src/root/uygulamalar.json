@@ -1,0 +1,30 @@
+[
+  {
+    "slug": "osmanlica",
+    "name": "Tilmiz Osmanlıca",
+    "repo": "tilmiz-osmanlica",
+    "ar": "عثمانلیجه",
+    "color": "#5A2A27",
+    "tagline": "Osmanlı Türkçesi okumayı öğren: harfler, kurallar, okuma antrenmanı.",
+    "features": [
+      ["Harfler ve yazım kuralları", "Osmanlı harfleri, ünlülerin yazılışı ve Türkçe eklerin kuralları adım adım."],
+      ["Okuma antrenmanı", "Kelimeden cümleye, gerçek metinlerden seçilmiş örneklerle okuma alıştırması."],
+      ["Yazı türleri", "Nesih'ten sonra rika, talik ve kûfî yazıları tanımayı öğren."],
+      ["Sözlük", "Binlerce Osmanlıca kelime, günümüz Türkçesi karşılıklarıyla."]
+    ]
+  },
+  {
+    "slug": "tecvid",
+    "name": "Tilmiz Tecvid",
+    "repo": "tilmiz-tecvid",
+    "ar": "تَجْوِيد",
+    "color": "#23415F",
+    "tagline": "Kur’an okumada tecvid kurallarını adım adım öğren.",
+    "features": [
+      ["Kurallar adım adım", "İhfâ, idğam, iklâb, kalkale, medler ve diğer kurallar kısa derslerle."],
+      ["Kuralı bul", "Gerçek ayetlerde geçen tecvid kurallarını tanıma alıştırması."],
+      ["Dinle", "Hâfız okuyuşuyla ayetleri ayet ayet dinle (isteğe bağlı ses paketi)."],
+      ["Aralıklı tekrar", "Zorlandığın kurallar daha sık, iyi bildiklerin seyrek tekrar edilir."]
+    ]
+  }
+]

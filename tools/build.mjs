@@ -185,7 +185,10 @@ export function buildRoot(out = r("dist/root")) {
     { "@context": "https://schema.org", "@type": "MobileApplication", name: cfg.name, url: app, operatingSystem: "Android, Web", applicationCategory: "EducationalApplication", inLanguage: "tr", isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "TRY" }, author: { "@type": "Organization", name: cfg.developer }, ...(cfg.playUrl ? { installUrl: cfg.playUrl } : {}) },
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ];
+  const APPS = JSON.parse(read("src/root/uygulamalar.json"));
+  const appsHtml = APPS.map(a => `<div class="card"><span class="ar" lang="ar" dir="rtl" style="color:${a.color}">${a.ar}</span><h3>${a.name}</h3><p>${a.tagline}</p><div class="btns"><a class="btn" href="/${a.slug}.html">Tanıtım</a><a class="btn primary" href="/${a.repo}/">Aç</a></div></div>`).join("\n        ");
   const html = names(read("src/root/index.html"))
+    .replace("{{APPS_HTML}}", appsHtml)
     .replace("{{FAQ_HTML}}", faqHtml).replace("{{LD_JSON}}", JSON.stringify(ld).replace(/</g, "\\u003c"))
     .replace(/<!--donate-->([\s\S]*?)<!--\/donate-->/g, (m, x) => donate ? x : "")
     .replaceAll("{{DONATE_URL}}", donate ? cfg.donateUrl : "")
@@ -193,13 +196,37 @@ export function buildRoot(out = r("dist/root")) {
     .replaceAll("{{PLAY_TEXT}}", cfg.playUrl ? "Google Play’den indir" : "Google Play · yakında")
     .replaceAll("{{YEAR}}", String(new Date().getFullYear()));
   fs.writeFileSync(path.join(out, "index.html"), html);
+  // Diğer uygulamalar: kök sayfada çapraz tanıtım kartları ve her biri için kısa tanıtım sayfası (src/root/uygulamalar.json)
+  for (const a of APPS) {
+    const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const url = home + a.repo + "/";
+    const page = html
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(a.name)} · ${cfg.developer}</title>`)
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(a.tagline)}">`)
+      .replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${home}${a.slug}.html">`)
+      .replace(/<meta name="theme-color" content="[^"]*">/, `<meta name="theme-color" content="${a.color}">`)
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "")
+      .replace(/<main>[\s\S]*<\/main>/, `<main>
+    <div class="hero" style="grid-template-columns:1fr">
+      <div>
+        <h1><span class="ar" lang="ar" dir="rtl">${a.ar}</span>${esc(a.name)}</h1>
+        <p class="lead">${esc(a.tagline)}</p>
+        <div class="btns"><a class="btn primary" href="/${a.repo}/">Tarayıcıda hemen başla</a><a class="btn" href="/">Diğer uygulamalar</a></div>
+        <ul class="tags"><li>Reklam yok</li><li>Abonelik yok</li><li>Veri toplanmaz</li><li>Açık kaynak</li></ul>
+      </div>
+    </div>
+    <section><h2>Neler var?</h2><div class="grid">${a.features.map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div></section>
+  </main>`)
+      .replace(/<div class="links">[\s\S]*?<\/div>/, `<div class="links"><a href="/${a.repo}/">${esc(a.name)}’i aç</a><a href="/${a.repo}/privacy.html">Gizlilik</a><a href="https://github.com/${cfg.githubUser}/${a.repo}">Kaynak kodu</a><a href="/">${cfg.developer}</a></div>`);
+    fs.writeFileSync(path.join(out, a.slug + ".html"), page);
+  }
   fs.mkdirSync(path.join(out, "img"), { recursive: true });
   for (const f of fs.readdirSync(r("src/root/img"))) fs.copyFileSync(r("src/root/img/" + f), path.join(out, "img", f));
   fs.copyFileSync(r("store/feature-graphic-1024x500.png"), path.join(out, "img/og.png"));
   // Arama motorları: kök alan adı tüm Pages sitelerini (/tilmiz/ dahil) kapsar
   const day = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(path.join(out, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${home}sitemap.xml\n`);
-  fs.writeFileSync(path.join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[home, app, app + "privacy.html"].map((u, i) => `  <url><loc>${u}</loc><lastmod>${day}</lastmod><priority>${["1.0", "0.9", "0.3"][i]}</priority></url>`).join("\n")}\n</urlset>\n`);
+  fs.writeFileSync(path.join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[[home, "1.0"], [app, "0.9"], [app + "privacy.html", "0.3"], ...APPS.map(a => [home + a.slug + ".html", "0.6"])].map(([u, p]) => `  <url><loc>${u}</loc><lastmod>${day}</lastmod><priority>${p}</priority></url>`).join("\n")}\n</urlset>\n`);
   return out;
 }
 
