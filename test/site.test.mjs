@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { openApp, root } from "./helpers.mjs";
 
 const site = path.join(root, "dist/site");
@@ -122,4 +123,26 @@ test("SEO: yapılandırılmış veri geçerli JSON, site haritası ve robots.txt
   assert.match(sm, /<loc>https:\/\/[a-z]+\.github\.io\/tilmiz\/<\/loc>/);
   assert.match(fs.readFileSync(path.join(root, "dist/root/robots.txt"), "utf8"), /Sitemap: https:\/\/.+sitemap\.xml/);
   assert.ok(fs.existsSync(path.join(root, "dist/site/og.png")) && fs.existsSync(path.join(root, "dist/root/img/og.png")));
+});
+
+test("assetlinks: kök sitede Tilmiz'in yanında diğer uygulamaların kayıtları da korunur", async () => {
+  const { mergeAssetlinks, buildRoot } = await import("../tools/build.mjs");
+  const pk = a => a.map(x => x.target.package_name);
+  // yerel kök site deposu olmasa da (CI) Osmanlıca ve Tecvid dosyadan gelir
+  const noRepo = mergeAssetlinks(path.join(root, "yok-boyle-klasor"));
+  for (const p of ["io.github.mihenklabs.tilmiz", "io.github.mihenklabs.tilmiz.osmanlica", "io.github.mihenklabs.tilmiztecvid"]) assert.ok(pk(noRepo).includes(p), p);
+  assert.equal(new Set(pk(noRepo)).size, noRepo.length, "aynı paket iki kez yok");
+  for (const x of noRepo) { assert.ok(x.relation.includes("delegate_permission/common.use_as_origin")); assert.ok(x.target.sha256_cert_fingerprints.length >= 1); }
+  // kök sitede bilinmeyen yeni bir uygulama varsa o da korunur
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kok-"));
+  fs.mkdirSync(path.join(tmp, ".well-known"));
+  fs.writeFileSync(path.join(tmp, ".well-known/assetlinks.json"), JSON.stringify([{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "io.github.mihenklabs.yeni", sha256_cert_fingerprints: ["AA"] } }]));
+  const orig = console.warn; console.warn = () => {};
+  try { assert.ok(pk(mergeAssetlinks(tmp)).includes("io.github.mihenklabs.yeni")); } finally { console.warn = orig; fs.rmSync(tmp, { recursive: true, force: true }); }
+  // yerel kök site deposu varsa: oradaki her paket derlenen dosyada var
+  const live = path.join(root, "../Tilmiz/mihenklabs.github.io/.well-known/assetlinks.json");
+  if (fs.existsSync(live)) {
+    const built = JSON.parse(fs.readFileSync(path.join(root, "dist/root/.well-known/assetlinks.json"), "utf8"));
+    for (const x of JSON.parse(fs.readFileSync(live, "utf8"))) assert.ok(pk(built).includes(x.target.package_name), x.target.package_name);
+  }
 });

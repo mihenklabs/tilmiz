@@ -45,4 +45,22 @@ $out = Join-Path $repo "dist\twa"
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item "$Project\app\build\outputs\bundle\release\app-release.aab" "$out\tilmiz.aab" -Force
 Copy-Item "$Project\app\build\outputs\apk\release\app-release.apk" "$out\tilmiz.apk" -Force
+# İmza doğrulaması: imzasız ya da yanlış anahtarla imzalanmış paket Play'e yüklenmesin
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead("$out\tilmiz.aab")
+$signed = @($zip.Entries | Where-Object { $_.FullName -match '^META-INF/.+\.(RSA|DSA|EC)$' }).Count -gt 0
+$zip.Dispose()
+if (-not $signed) { throw "tilmiz.aab İMZASIZ (META-INF'te imza yok): TILMIZ_KEYSTORE/şifre ortam değişkenleri gradle'a ulaşmadı" }
+& (Join-Path $env:JAVA_HOME "bin\jarsigner.exe") -verify "$out\tilmiz.aab" | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "tilmiz.aab imzası doğrulanamadı (jarsigner -verify)" }
+# İmzalayan sertifika yükleme anahtarı mı (app.config.json > fingerprints içindeki "upload" kaydı)
+$cfg = Get-Content (Join-Path $repo "app.config.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$upload = ($cfg.fingerprints | Where-Object { $_.name -like "upload*" } | Select-Object -First 1).sha256
+$cert = & $keytool -printcert -jarfile "$out\tilmiz.aab" | Select-String "SHA256:" | Select-Object -First 1
+$got = ($cert -replace '.*SHA256:\s*', '').Trim()
+if ($upload -and $got -ne $upload) { throw "tilmiz.aab beklenmeyen anahtarla imzalı: $got (beklenen yükleme anahtarı $upload)" }
+$apksigner = Get-ChildItem "D:\Tilmiz\Android\sdk\build-tools\*\apksigner.bat" | Sort-Object FullName | Select-Object -Last 1
+if ($apksigner) { & $apksigner.FullName verify "$out\tilmiz.apk"; if ($LASTEXITCODE -ne 0) { throw "tilmiz.apk imzası doğrulanamadı (apksigner)" } }
+Write-Host "İmza doğrulandı: $got" -ForegroundColor Green
+
 Write-Host "`nHazır: $out\tilmiz.aab (Play'e yüklenecek) ve tilmiz.apk (telefonda denemek için)" -ForegroundColor Green

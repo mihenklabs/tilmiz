@@ -65,7 +65,8 @@ export function buildSite(out = r("dist/site"), p = loadParts()) {
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   for (const f of walk(pwa)) {
     const rel = path.relative(pwa, f);
-    if (rel === "sw.js") continue;
+    if (rel === "sw.js" || /assetlinks-diger\.json$/.test(rel)) continue;
+    if (/assetlinks\.json$/.test(rel)) { emit(rel, JSON.stringify(mergeAssetlinks(), null, 2) + "\n"); continue; }
     const buf = fs.readFileSync(f);
     emit(rel, /\.(html|webmanifest|md|json)$/.test(rel) ? names(buf.toString("utf8")) : buf);
   }
@@ -138,13 +139,34 @@ ${preload}`;
   return { out, files, version };
 }
 
+// assetlinks.json kök sitede bütün Mihenk Labs uygulamalarınca paylaşılır. Kök site buradan yeniden üretildiğinde
+// diğer uygulamaların (Tilmiz Osmanlıca, Tilmiz Tecvid…) kayıtları silinmesin: Tilmiz kaydı şablondan, diğerleri
+// src/pwa/.well-known/assetlinks-diger.json'dan; yerel kök site deposu varsa oradaki, burada olmayan kayıtlar da korunur.
+export const ROOT_REPO = r("../Tilmiz/" + cfg.githubUser + ".github.io");
+export function mergeAssetlinks(rootRepo = ROOT_REPO) {
+  const own = JSON.parse(names(read("src/pwa/.well-known/assetlinks.json")));
+  const all = [...own, ...JSON.parse(read("src/pwa/.well-known/assetlinks-diger.json"))];
+  const f = path.join(rootRepo, ".well-known/assetlinks.json");
+  if (fs.existsSync(f)) {
+    for (const rec of JSON.parse(fs.readFileSync(f, "utf8"))) {
+      const pkg = rec.target && rec.target.package_name;
+      if (pkg && !all.some(x => x.target.package_name === pkg)) {
+        console.warn(`assetlinks: ${pkg} kök sitede var, assetlinks-diger.json'da yok; korunuyor (dosyaya da ekle)`);
+        all.push(rec);
+      }
+    }
+  }
+  const seen = new Set();
+  return all.filter(x => !seen.has(x.target.package_name) && seen.add(x.target.package_name));
+}
+
 // Geliştirici kök sitesi (<githubUser>.github.io deposu): TWA doğrulaması için assetlinks.json
 // alan adının kökünde olmalı. Uygulamalar /<repo>/ altında yayınlanır.
 export function buildRoot(out = r("dist/root")) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, ".well-known"), { recursive: true });
   fs.writeFileSync(path.join(out, ".nojekyll"), "");
-  fs.writeFileSync(path.join(out, ".well-known/assetlinks.json"), names(read("src/pwa/.well-known/assetlinks.json")));
+  fs.writeFileSync(path.join(out, ".well-known/assetlinks.json"), JSON.stringify(mergeAssetlinks(), null, 2) + "\n");
   // Tanıtım sayfası. Bağış bölümü yalnızca app.config.json donateUrl doluysa görünür (https bağlantısı).
   const donate = /^https:\/\//.test(cfg.donateUrl || "");
   const home = `https://${cfg.githubUser}.github.io/`, app = home + cfg.repo + "/";
