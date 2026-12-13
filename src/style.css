@@ -33,7 +33,8 @@ h2{font-size:1.45rem;margin:4px 0 4px;line-height:1.2}
 }
 
 /* top stats */
-.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-bottom:10px}
+.top .streak{min-width:0;overflow-wrap:anywhere}
 .brand{font-weight:700;font-size:1.05rem;display:flex;align-items:center;gap:8px}
 .brand .ar{font-size:1.5rem;line-height:1;color:var(--tile)}
 .streak{font-size:.9rem;color:var(--muted)}
@@ -87,7 +88,8 @@ h2{font-size:1.45rem;margin:4px 0 4px;line-height:1.2}
 .backrow{margin:-8px 0 4px}
 .btn:disabled{opacity:.45;cursor:default}
 .hub{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
-.hub .ar{font-size:1.9rem;color:var(--tile);min-width:64px;flex:none;text-align:center;line-height:1.3}
+.hub .ar{font-size:1.9rem;color:var(--tile);min-width:64px;max-width:40%;flex:0 1 auto;text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.hub>div{min-width:0;flex:1 1 0;overflow-wrap:anywhere}
 .hub strong{display:block}.hub span{color:var(--muted);font-size:.9rem}
 .soon{border:1px dashed var(--line);border-radius:16px;padding:14px 16px;color:var(--muted);font-size:.9rem;margin-top:6px}
 .soon b{color:var(--ink)}
@@ -133,7 +135,7 @@ h2{font-size:1.45rem;margin:4px 0 4px;line-height:1.2}
 .gcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .gcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px}
 .gcard span{display:block;color:var(--muted);font-size:.78rem}.gcard b{display:block;font-size:1.5rem;line-height:1.2}.gcard small{color:var(--muted);font-size:.76rem}
-.covrow{display:flex;justify-content:space-between;gap:10px;font-size:.9rem;padding:4px 0}.covrow.cur{font-weight:700;color:var(--tile)}
+.covrow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 10px;font-size:.9rem;padding:4px 0}.covrow.cur{font-weight:700;color:var(--tile)}
 .statsbox .meter{margin:2px 0 8px}
 .note{font-size:.88rem;margin:8px 0 0;line-height:1.5}
 h3.sec{font-size:1rem;margin:16px 2px 8px}
@@ -149,7 +151,7 @@ h3.sec{font-size:1rem;margin:16px 2px 8px}
 .plan{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:12px}
 .plan summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:500;font-size:.92rem}
 .plan summary::-webkit-details-marker{display:none}
-.btn.sm{flex:none;padding:7px 12px;font-size:.85rem;border-radius:999px}
+.btn.sm{flex:none;padding:7px 14px;font-size:.85rem;border-radius:999px;min-height:44px;max-width:100%}
 .plan ul{list-style:none;padding:0;margin:8px 0 4px;font-size:.9rem}.plan li{padding:3px 0;color:var(--muted)}.plan li.ok{color:var(--tile)}
 .plan .wk{display:flex;gap:6px;margin:6px 0}.plan .wk span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;background:var(--soft);color:var(--muted)}
 .plan .wk span.on{background:var(--tile);color:var(--tile-ink)}.plan .wkt{font-size:.85rem}
@@ -372,7 +374,7 @@ h2:has(.hdi){display:flex;align-items:center;gap:8px}
 }
 /* Tek satırlık açılır kartlar: plan, yeni açıldı, Gelişim bölümleri */
 details.plan{padding:8px 12px}
-details.plan>summary,details.unlock>summary,details.fold>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none}
+details.plan>summary,details.unlock>summary,details.fold>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;cursor:pointer;list-style:none}
 details.plan>summary::-webkit-details-marker,details.unlock>summary::-webkit-details-marker,details.fold>summary::-webkit-details-marker{display:none}
 details.plan .pt{display:flex;flex-direction:column;line-height:1.25}.plan .pt small{color:var(--muted);font-size:.8rem}
 details.plan .btn.sm,details.unlock .btn.sm{flex:none;padding:8px 14px}
@@ -442,5 +444,6 @@ p.note.gate{padding:8px 12px}
 .dline .interlin{margin-top:0}
 .dline.a .interlin{border-color:var(--lapis)}
 .drow{display:flex;align-items:flex-start;gap:8px;margin:4px 4px 0}
-.dtr{flex:1}.dtr summary{cursor:pointer;color:var(--muted);font-size:.85rem}.dtr span{display:block;margin-top:2px}
+.dtr{flex:1}.dtr summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:4px 0}
+.drow .linkbtn[data-say]{min-width:32px;min-height:32px;text-decoration:none}.dtr span{display:block;margin-top:2px}
 .mst b{color:var(--saffron);font-weight:inherit}

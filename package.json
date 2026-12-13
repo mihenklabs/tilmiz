@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node tools/build.mjs && node --test \"test/*.test.mjs\"",
+    "test:ui": "node tools/build.mjs && node test/ui/ekran.mjs",
     "serve": "node tools/serve.mjs",
     "content:export": "node tools/build.mjs && node tools/content-export.mjs",
     "content:import": "node tools/content-import.mjs"
