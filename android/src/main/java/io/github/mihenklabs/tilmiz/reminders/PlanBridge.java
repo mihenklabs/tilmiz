@@ -122,7 +122,7 @@ public class PlanBridge extends CustomTabsCallback {
         if (s == null) return;
         s.postMessage("tilmiz-native-hello", null);
         // Sayfa bu sürümün neleri desteklediğini öğrensin (eski sürümlerde bu mesaj yok → sayfa Play bağlantısına düşer)
-        s.postMessage("{\"type\":\"caps\",\"review\":1}", null);
+        s.postMessage("{\"type\":\"caps\",\"review\":1,\"widget\":1}", null);
         // Uygulama kapalıyken gösterilen bildirimleri web tarafına bildir (işe yarayıp yaramadığını öğrensin)
         for (String m : Reminders.takeShown(ctx)) s.postMessage(m, null);
     }
@@ -135,6 +135,7 @@ public class PlanBridge extends CustomTabsCallback {
             String type = m.optString("type");
             if ("tilmiz-plan".equals(type)) Reminders.savePlanAndSchedule(ctx, m);
             else if ("tilmiz-review".equals(type)) new Handler(Looper.getMainLooper()).post(this::review);
+            else if ("tilmiz-widget".equals(type)) io.github.mihenklabs.tilmiz.widget.TilmizWidget.save(ctx, m);
         } catch (Exception e) {
             Log.w(TAG, "geçersiz mesaj", e);
         }

@@ -171,8 +171,22 @@ function sendPlan() {
   S.hab = S.hab || { s: [], n: [] };
   S.hab.pending = Object.fromEntries(plan.map(p => [p.tag, p.kind]));
   const msg = { type: "tilmiz-plan", v: 1, plan: plan.map(p => Object.assign({}, p, { url: "./?n=" + encodeURIComponent(p.tag) + "#calis" })), quiet: [remSet().qS, remSet().qE] };
-  if (natPort) { try { natPort.postMessage(JSON.stringify(msg)); } catch (e) {} }
+  if (natPort) { try { natPort.postMessage(JSON.stringify(msg)); natPort.postMessage(JSON.stringify(widgetData())); } catch (e) {} }
   if ("serviceWorker" in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage(msg);
+}
+// Ana ekran widget'ı (Android): bekleyen tekrar, seri, önümüzdeki 7 günün kelimesi. Tekrar sayısı uygulama
+// açılmadan da güncel kalsın diye önümüzdeki 7 günde zamanı gelecek kelimelerin zamanları da gönderilir.
+function widgetData(now = Date.now()) {
+  const nm = Math.floor(now / 60000), ctx = remContext(), next = [];
+  let due = 0;
+  for (const [k, s] of Object.entries(S.p)) {
+    if (OFF(k)) continue;
+    if (s[1] <= nm) due++; else if (s[1] <= nm + 7 * 1440) next.push(s[1] * 60000);
+  }
+  next.sort((a, b) => a - b);
+  const words = [];
+  for (let d = 0; d < 7; d++) { const day = new Date(now + d * 864e5), w = ctx.pickWord(Math.floor(day.getTime() / 864e5)); if (w) words.push({ d: dayStr(day), ar: w.ar, tr: w.tr }); }
+  return { type: "tilmiz-widget", v: 1, due, next: next.slice(0, 1500), streak: streakNow(), last: S.streak.last || "", words };
 }
 // Android uygulaması (TWA): Chrome kanalı açınca sayfaya android-app:// kaynaklı, boş veri taşıyan bir
 // mesajla MessagePort verir; uygulamanın mesajları ("tilmiz-native-hello", gösterilen bildirimler) bu porttan gelir.

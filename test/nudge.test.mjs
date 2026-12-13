@@ -87,3 +87,18 @@ test("bildirim izni reddedilmişse telefon ayarları anlatılır; yeni kullanıc
   assert.deepEqual(a.errors, []);
   a.close();
 });
+
+test("widget verisi: bekleyen tekrar, önümüzdeki 7 günün tekrar zamanları ve kelimeleri, seri", () => {
+  const now = Math.floor(Date.now() / 60000);
+  const p = { 0: [3, now - 5, 1, 0], 1: [3, now + 60, 1, 0], 2: [3, now + 30 * 1440, 1, 0], 3: [5, now - 1, 1, 0] };
+  const a = openApp({ state: { v: 1, welcomed: 1, tour: 1, p, streak: { last: "2026-01-01", c: 4 } } });
+  const d = JSON.parse(a.ev("JSON.stringify(widgetData())"));
+  assert.equal(d.type, "tilmiz-widget");
+  assert.equal(d.due, 2);
+  assert.equal(d.next.length, 1);
+  assert.equal(d.next[0], (now + 60) * 60000);
+  assert.equal(d.last, "2026-01-01");
+  assert.ok(d.words.length >= 1 && d.words.every(w => /^\d{4}-\d\d-\d\d$/.test(w.d) && w.ar && w.tr));
+  assert.deepEqual(a.errors, []);
+  a.close();
+});

@@ -118,7 +118,8 @@ test("Android köprüsü: yerel uygulamanın gönderdiği porta plan iletilir", 
   // yerel taraftaki MessagePort yerine sahte port
   let resolve; const got = new Promise(r => { resolve = r; });
   const sent = [];
-  const port = { onmessage: null, postMessage: d => { sent.push(d); resolve(JSON.parse(d)); } };
+  const port = { onmessage: null, postMessage: d => { const j = JSON.parse(d); if (j.type === "tilmiz-widget") { widget.push(j); return; } sent.push(d); resolve(j); } };
+  const widget = [];
   const msg = (data, origin, ports) => {
     const ev = new a.window.Event("message");
     Object.defineProperty(ev, "data", { value: data });
@@ -134,11 +135,15 @@ test("Android köprüsü: yerel uygulamanın gönderdiği porta plan iletilir", 
   const m = await got;
   port.onmessage({ data: "tilmiz-native-hello" });
   assert.equal(sent.length, 2, "merhaba mesajında plan yeniden gönderilir");
+  assert.equal(widget.length, 2, "her planla birlikte widget verisi de gider");
+  assert.equal(typeof widget[0].due, "number");
   assert.equal(m.type, "tilmiz-plan");
   assert.ok(m.plan.length >= 5);
   assert.match(m.plan[0].url, /\?n=rem-/);
   port.onmessage({ data: JSON.stringify({ type: "shown", tag: m.plan[0].tag, at: m.plan[0].at }) });
   assert.equal(a.ev("S.hab.n[S.hab.n.length - 1].tag"), m.plan[0].tag);
+  port.onmessage({ data: JSON.stringify({ type: "caps", review: 1, widget: 1 }) });
+  assert.equal(a.ev("natCaps.widget"), 1);
   a.close();
 });
 

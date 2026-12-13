@@ -30,6 +30,7 @@ export function integrate(proj) {
   const pkgDir = path.join(app, "java/io/github/mihenklabs/tilmiz");
   if (!fs.existsSync(path.join(pkgDir, "LauncherActivity.java"))) throw new Error("LauncherActivity.java yok: paket adı ya da proje klasörü yanlış");
   copyDir(path.join(root, "android/src/main/java"), path.join(app, "java"));
+  copyDir(path.join(root, "android/src/main/res"), path.join(app, "res")); // widget ve kısayol simgeleri
 
   // 1) LauncherActivity: postMessage köprüsünü ekle (açılış ekranı ve yedek davranış Bubblewrap'te kalır)
   patch(path.join(pkgDir, "LauncherActivity.java"), [
@@ -74,6 +75,29 @@ export function integrate(proj) {
             </intent-filter>
         </receiver>
 ` + a],
+  ]);
+
+  // 2b) Ana ekran widget'ı (widget/TilmizWidget.java)
+  patch(path.join(app, "AndroidManifest.xml"), [
+    [".widget.TilmizWidget", "    </application>",
+      a => `        <!-- Tilmiz ana ekran widget'ı (tools/android/integrate.mjs) -->
+        <receiver android:name=".widget.TilmizWidget" android:exported="false" android:label="Tilmiz">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tilmiz_widget_info" />
+        </receiver>
+` + a],
+  ]);
+
+  // 2c) Simgeye uzun basınca kısayollar (Bubblewrap'in generateShorcutsFile görevi shortcuts.xml'i bundan üretir)
+  const site = "https://mihenklabs.github.io/tilmiz/";
+  const sc = [["Çalış", "calis"], ["Dersler", "dersler"], ["Pratik", "pratik"], ["Çeviri", "ceviri"]]
+    .map(([n, h]) => `[name: '${n}', short_name: '${n}', url: '${site}#${h}', icon: 'kisayol_${h}']`).join(", ");
+  patch(path.join(proj, "app/build.gradle"), [
+    ["kisayol_calis", "    shortcuts: [],", () => `    shortcuts: [${sc}],`],
+    // Kısayol menüsünde İngilizce "Site Settings" (tarayıcı izi) çıkmasın
+    ["enableSiteSettingsShortcut: 'false'", "enableSiteSettingsShortcut: 'true',", () => "enableSiteSettingsShortcut: 'false',"],
   ]);
 
   // 3) Google Play uygulama içi değerlendirme kitaplığı (PlanBridge.review)
