@@ -164,3 +164,13 @@ test("service worker: plan saklama, periyodik eşitleme, bildirime dokunma", () 
   const sw = fs.readFileSync(path.join(root, "dist/site/sw.js"), "utf8");
   for (const s of ["tilmiz-plan", "periodicsync", "showNotification", "notificationclick"]) assert.ok(sw.includes(s), s);
 });
+
+test("akıllı hatırlatma akşama doğru: öğlen çalışan kullanıcıya 18.15, akşam çalışana kendi saatinden önce", () => {
+  let a = openApp({ state: stateWith({ hh: 11, mm: 45 }) });
+  for (const x of plan(a)) if (!/seri/.test(x.tag)) assert.equal(minOf(x), 18 * 60 + 15, "öğlen alışkanlığı akşam hatırlatmasına dönüşür");
+  a.close();
+  a = openApp({ state: stateWith({ hh: 19, mm: 30 }) });
+  const p = plan(a).filter(x => !/seri/.test(x.tag));
+  assert.ok(p.length && p.every(x => Math.abs(minOf(x) - (19 * 60 + 35 - 15)) <= 10), JSON.stringify(p.map(minOf)));
+  a.close();
+});

@@ -10,6 +10,9 @@ const HAB_KEEP = 90;           // son 90 oturum
 const PLAN_DAYS = 14;
 const SLOT = 30;               // dk: alışkanlık histogramı aralığı
 const DEF_REM = 18 * 60 + 30;  // yeterli veri yokken: 18.30 (okul/iş sonrası)
+// Akıllı hatırlatma akşama doğru gelir: yalnızca 16.00–21.00 arasındaki oturumlardan saat öğrenilir,
+// bu aralıkta yeterli oturum yoksa 18.30 (kullanıcı geri bildirimi: öğle saatindeki hatırlatma işe yaramadı)
+const EVE_S = 16 * 60, EVE_E = 21 * 60;
 
 const remSet = () => Object.assign({ rem: "auto", remT: "19:00", qS: "21:00", qE: "08:00", remStreak: true }, S.set);
 const hm = t => { const [h, m] = String(t).split(":").map(Number); return (h || 0) * 60 + (m || 0); };
@@ -35,7 +38,7 @@ function habitPing(now = new Date()) {
 // Hafta içi / hafta sonu yeterli veri varsa ayrı hesaplanır. Dönen: gün içindeki dakika ya da null.
 function habitTime(weekend, now = new Date()) {
   const H = S.hab || { s: [] }, t0 = Math.floor(now.getTime() / 60000);
-  let ss = H.s;
+  let ss = H.s.filter(s => s[1] >= EVE_S && s[1] < EVE_E);
   const same = ss.filter(s => (s[2] === 0 || s[2] === 6) === weekend);
   if (same.length >= 6) ss = same;
   if (ss.length < 3) return null;
@@ -246,10 +249,10 @@ function remCard() {
   const pill = (k, v, label) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(st[k]) === String(v)}">${label}</button>`;
   const when2 = t => { const d = new Date(t), dd = dayOff(new Date(), d); return (dd === 0 ? "bugün" : dd === 1 ? "yarın" : d.toLocaleDateString("tr-TR", { weekday: "long" })) + " " + hhmm(minOfDay(d)); };
   return `<div class="set" id="remSet"><h3>Hatırlatmalar</h3>
-    <p>Çalışma alışkanlığına göre günde en fazla bir hatırlatma: genelde çalıştığın saatten biraz önce. Çalıştığın günlerde gelmez; ara verirsen seyrekleşir, bir ay sonra durur. Bilgilerin telefondan çıkmaz.</p>
+    <p>Çalışma alışkanlığına göre günde en fazla bir hatırlatma, akşama doğru: akşam genelde çalıştığın saatten biraz önce. Çalıştığın günlerde gelmez; ara verirsen seyrekleşir, bir ay sonra durur. Bilgilerin telefondan çıkmaz.</p>
     <div class="pills">${pill("rem", "auto", "Akıllı")}${pill("rem", "fixed", "Sabit saat")}${pill("rem", "off", "Kapalı")}</div>
     ${st.rem === "fixed" ? `<p style="margin:10px 0 4px;color:var(--ink)">Saat</p><input type="time" id="remT" value="${esc(st.remT)}" class="timein">` : ""}
-    ${st.rem === "auto" ? `<p class="note">${wd !== null || we !== null ? `Genelde çalıştığın saat: ${wd !== null ? "hafta içi " + hhmm(wd) : ""}${wd !== null && we !== null ? ", " : ""}${we !== null ? "hafta sonu " + hhmm(we) : ""}.` : "Birkaç gün çalıştıktan sonra saatini öğrenirim; o zamana kadar 18.15 civarı."}</p>` : ""}
+    ${st.rem === "auto" ? `<p class="note">${wd !== null || we !== null ? `Akşam genelde çalıştığın saat: ${wd !== null ? "hafta içi " + hhmm(wd) : ""}${wd !== null && we !== null ? ", " : ""}${we !== null ? "hafta sonu " + hhmm(we) : ""}.` : "Birkaç gün çalıştıktan sonra saatini öğrenirim; o zamana kadar 18.15 civarı."}</p>` : ""}
     ${st.rem !== "off" ? `<p style="margin:10px 0 4px;color:var(--ink)">Sessiz saatler</p><div class="row tight"><input type="time" id="qS" value="${esc(st.qS)}" class="timein" aria-label="Sessiz saat başlangıcı"> – <input type="time" id="qE" value="${esc(st.qE)}" class="timein" aria-label="Sessiz saat bitişi"></div>
     <p style="margin:10px 0 4px;color:var(--ink)">Serim tehlikedeyse akşam bir kez daha hatırlat</p><div class="pills">${pill("remStreak", true, "Evet")}${pill("remStreak", false, "Hayır")}</div>
     ${next ? `<p class="note">Sıradaki: <b>${when2(next.at)}</b> · “${esc(next.title)}”</p>` : `<p class="note">Şu an planlı hatırlatma yok.</p>`}
