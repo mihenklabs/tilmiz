@@ -165,12 +165,16 @@ test("service worker: plan saklama, periyodik eşitleme, bildirime dokunma", () 
   for (const s of ["tilmiz-plan", "periodicsync", "showNotification", "notificationclick"]) assert.ok(sw.includes(s), s);
 });
 
-test("akıllı hatırlatma akşama doğru: öğlen çalışan kullanıcıya 18.15, akşam çalışana kendi saatinden önce", () => {
+test("akıllı hatırlatma: tek saatte çalışana o saat, öğlen ve akşam çalışana akşam, işe yarayan saat güçlenir", () => {
   let a = openApp({ state: stateWith({ hh: 11, mm: 45 }) });
-  for (const x of plan(a)) if (!/seri/.test(x.tag)) assert.equal(minOf(x), 18 * 60 + 15, "öğlen alışkanlığı akşam hatırlatmasına dönüşür");
+  for (const x of plan(a)) if (!/seri/.test(x.tag)) assert.ok(Math.abs(minOf(x) - (11 * 60 + 50 - 15)) <= 10, "yalnız öğlen çalışana öğlen: " + minOf(x));
   a.close();
-  a = openApp({ state: stateWith({ hh: 19, mm: 30 }) });
+  // aynı günlerde hem 11.45 hem 19.30 oturumu → akşam
+  const st = stateWith({ hh: 11, mm: 45 });
+  const extra = st.hab.s.map(([t, m, d]) => [t + (19 * 60 + 30 - m), 19 * 60 + 30, d]);
+  st.hab.s = st.hab.s.concat(extra).sort((x, y) => x[0] - y[0]);
+  a = openApp({ state: st });
   const p = plan(a).filter(x => !/seri/.test(x.tag));
-  assert.ok(p.length && p.every(x => Math.abs(minOf(x) - (19 * 60 + 35 - 15)) <= 10), JSON.stringify(p.map(minOf)));
+  assert.ok(p.length && p.every(x => Math.abs(minOf(x) - (19 * 60 + 30 - 15)) <= 10), JSON.stringify(p.map(minOf)));
   a.close();
 });
