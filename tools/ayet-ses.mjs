@@ -158,7 +158,8 @@ function sum() { document.getElementById("sum").textContent = items.filter(x => 
 const f = x => x.toFixed(2), B = (a, d, i) => \`<button data-a="\${a}" data-d="\${d}" data-i="\${i}">\${d > 0 ? "+" : "−"}\${String(Math.abs(d)).replace(".", ",")}</button>\`;
 const adj = (a, i, v) => [-5, -0.5, -0.1].map(d => B(a, d, i)).join("") + \`<span class="t">\${f(v)}</span>\` + [0.1, 0.5, 5].map(d => B(a, d, i)).join("");
 function render() {
-  document.getElementById("list").innerHTML = items.map((it, i) => \`<div class="it \${it.ok ? "ok" : ""}"><b>\${it.name}</b> · \${it.s}:\${it.a} \${it.kesit ? '<span class="tag">bölüm</span>' : ""} <span class="mut">\${it.oto && it.oto.suphe ? '<span class="warn">otomatik bölme şüpheli</span>' : ""}</span>
+  const only = location.search.includes("bekleyen");
+  document.getElementById("list").innerHTML = items.map((it, i) => only && it.ok && !it.touched ? "" : \`<div class="it \${it.ok ? "ok" : ""}"><b>\${it.name}</b> · \${it.s}:\${it.a} \${it.kesit ? '<span class="tag">bölüm</span>' : ""} <span class="mut">\${it.oto && it.oto.suphe ? '<span class="warn">otomatik bölme şüpheli</span>' : ""}</span>
   <div class="ar">\${it.t}</div>\${it.kesit ? \`<div class="ar tam">\${it.tam}</div>\` : ""}
   <div class="row"><button class="p" data-a="play" data-i="\${i}">▶ Dinle</button><button data-a="head" data-i="\${i}">Baş 3 sn</button><button data-a="tail" data-i="\${i}">Son 3 sn</button><button data-a="stop">■</button></div>
   <div class="row">Baş: \${adj("s", i, it.start)} &nbsp; Son: \${adj("e", i, it.end)}</div>
@@ -169,7 +170,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-a]")
   if (a === "stop") { au.pause(); return; }
   if (a === "play") play(it, it.start, it.end); else if (a === "head") play(it, Math.max(0, it.start - 0.5), it.start + 3); else if (a === "tail") play(it, Math.max(it.start, it.end - 3), it.end + 0.7);
   else if (a === "s" || a === "e") { const d = +b.dataset.d; if (a === "s") it.start = Math.max(0, it.start + d); else it.end = Math.max(it.start + 0.5, it.end + d); it.ok = false; save(it); render(); play(it, a === "s" ? it.start : Math.max(it.start, it.end - 3), a === "s" ? it.start + 3 : it.end); } });
-document.addEventListener("change", e => { const b = e.target; const it = items[b.dataset.i]; if (!it) return; if (b.dataset.a === "ok") { it.ok = b.checked; b.closest(".it").classList.toggle("ok", it.ok); } else if (b.dataset.a === "not") it.not = b.value; save(it); });
+document.addEventListener("change", e => { const b = e.target; const it = items[b.dataset.i]; if (!it) return; if (b.dataset.a === "ok") { it.ok = b.checked; it.touched = 1; b.closest(".it").classList.toggle("ok", it.ok); } else if (b.dataset.a === "not") it.not = b.value; save(it); });
 render();
 </script></body></html>`;
 }
