@@ -23,6 +23,9 @@ http.createServer((req, res) => {
   // Ses paketlerinin yerel kopyası (D:/Tilmiz/tilmiz-ses): /tilmiz-ses/ altında
   const ses = path.resolve(dist, "../../Tilmiz/tilmiz-ses");
   if (p.startsWith("/tilmiz-ses/") && fs.existsSync(ses)) { root = ses; p = p.slice("/tilmiz-ses".length); }
+  // Ayet sesleri (hâfız okuyuşu) yerel kopyası (D:/Tilmiz/tilmiz-ayet-ses): /tilmiz-ayet-ses/ altında
+  const hfz = path.resolve(dist, "../../Tilmiz/tilmiz-ayet-ses");
+  if (p.startsWith("/tilmiz-ayet-ses/") && fs.existsSync(hfz)) { root = hfz; p = p.slice("/tilmiz-ayet-ses".length); }
   if (pages) { if (p.startsWith("/" + repo + "/")) p = p.slice(repo.length + 1); else root = path.join(dist, "root"); }
   const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end("404"); }

@@ -20,6 +20,7 @@
   ],
   "playBilling": false,
   "sesUrl": "https://mihenklabs.github.io/tilmiz-ses/",
+  "hafizUrl": "https://mihenklabs.github.io/tilmiz-ayet-ses/",
   "ceviriUrl": "https://mihenklabs.github.io/tilmiz-ceviri/",
   "feedbackForm": {
     "url": "https://docs.google.com/forms/d/e/1FAIpQLSe3aRTtIaE9rYuZI9XtKpqkzLU9kDfLs5bnvhni4O4kpjI-dw/formResponse",

@@ -18,7 +18,7 @@ export function loadParts() {
   const tpl = read("src/index.html");
   const css = read("src/style.css");
   // src/notify.js (hatırlatmalar), voice.js (sesli pratik), pron.js (telaffuz), sespack.js (ses paketleri) yönlendiriciden hemen önce eklenir
-  const mods = ["notify", "nudge", "voice", "pron", "sespack", "ceviri"].map(m => read(`src/${m}.js`)).join("\n");
+  const mods = ["notify", "nudge", "voice", "pron", "sespack", "hafiz", "ceviri"].map(m => read(`src/${m}.js`)).join("\n");
   const js = read("src/app.js").replace("// ---------- router ----------\n", mods + "\n// ---------- router ----------\n");
   const order = JSON.parse(read("data/_order.json"));
   const data = {};
@@ -33,7 +33,7 @@ const names = s => s.replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHOR
   .replaceAll("{{PLAY_BILLING}}", cfg.playBilling ? "1" : "0")
   .replace(/<!--billing-->([\s\S]*?)<!--\/billing-->/g, (m, x) => cfg.playBilling ? x : "")
   .replace(/<!--nobilling-->([\s\S]*?)<!--\/nobilling-->/g, (m, x) => cfg.playBilling ? "" : x)
-  .replaceAll("{{SES_URL}}", cfg.sesUrl || "").replaceAll("{{CEVIRI_URL}}", cfg.ceviriUrl || "")
+  .replaceAll("{{SES_URL}}", cfg.sesUrl || "").replaceAll("{{HAFIZ_URL}}", cfg.hafizUrl || "").replaceAll("{{CEVIRI_URL}}", cfg.ceviriUrl || "")
   .replaceAll("{{FB_URL}}", (cfg.feedbackForm || {}).url || "").replaceAll("{{FB_TEXT}}", (cfg.feedbackForm || {}).text || "").replaceAll("{{FB_KIND}}", (cfg.feedbackForm || {}).kind || "").replaceAll("{{FB_META}}", (cfg.feedbackForm || {}).meta || "")
   .replaceAll("{{CONTACT_EMAIL}}", cfg.contactEmail || "").replaceAll("{{VERSION}}", pkgVersion);
 

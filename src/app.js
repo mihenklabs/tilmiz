@@ -156,6 +156,7 @@ function deviceSpeak(t) {
   if (!arVoice && !warned) { warned = true; toast("Telefonunda Arapça ses yüklü değilse Ayarlar’dan ses indir."); }
 }
 function speak(text, force) {
+  if (typeof hfzStop === "function") hfzStop();
   const wait = 330 - (Date.now() - lastFx); if (wait > 30) { setTimeout(() => speak(text, force), wait); return; }
   const t = spk(text), src = force || S.set.voice || "auto";
   if ((src === "auto" || src === "claude") && ttsCap) {
@@ -695,6 +696,7 @@ function settings() {
     <p style="margin:0 0 6px;color:var(--ink)">Hız</p><div class="pills" style="margin-bottom:10px">${pill("vrate", 0.7, "Yavaş")}${pill("vrate", 0.85, "Orta")}${pill("vrate", 1, "Normal")}</div>
     <div class="row" style="margin-top:4px">${IN_CLAUDE ? `<button class="btn" id="vtC">Claude sesini dene</button>` : ""}<button class="btn" id="vtD">${IN_CLAUDE ? "Telefonun sesini dene" : "Sesi dene"}</button></div></div>
   ${sesBox()}
+  ${hfzBox()}
   <div class="set"><h3>Otomatik geçiş</h3><p>Cevabı gösterdikten sonra sonraki karta kendiliğinden geçer. “Devam”a basarak beklemeden de geçebilirsin.</p>
     <p style="margin:0 0 6px;color:var(--ink)">Doğru cevapta</p><div class="pills" style="margin-bottom:12px">${[0, 1.5, 2, 3].map(n => pill("okSec", n, n ? String(n).replace(".", ",") + " sn" : "Kapalı")).join("")}</div>
     <p style="margin:0 0 6px;color:var(--ink)">Yanlış cevapta</p><div class="pills">${[0, 3, 4, 6].map(n => pill("badSec", n, n ? n + " sn" : "Kapalı")).join("")}</div></div>
@@ -721,6 +723,7 @@ function settings() {
     <p>Kelime sıklığı: FrequencyWords (Hermit Dave), OpenSubtitles verisinden; lisans: CC BY-SA 4.0.</p>
     <p>Çevrimdışı cümle çevirisi (isteğe bağlı paket): Mozilla Firefox Translations modelleri ve bergamot-translator motoru; lisans: Mozilla Public License 2.0. zstd açıcı: fzstd (MIT).</p>
     <p>Ayet mealleri: QuranEnc.com, Rowwad Tercüme Merkezi Türkçe meali (turkish_rwwad v1.0.4). Hadis çevirileri: HadeethEnc.com, Tercüme Edilmiş Nebevî Hadisler Ansiklopedisi. Bu metinler kaynaklarının koşullarıyla, değiştirilmeden kullanılır; GPL kapsamında değildir.</p>
+    <p>Ayetlerde hâfız okuyuşu (isteğe bağlı paket): Aaqib Azeez, murattal kayıtları; Wikimedia Commons (yükleyen: Atcovi). Kayıtlar ayetlere bölündü ve sıkıştırıldı, okuyuş değiştirilmedi. Lisans: CC0 1.0; Kadir, Felak ve Nâs sureleri CC BY-SA 4.0 (<a href="https://commons.wikimedia.org/wiki/File:Chapter_97,_Al-Qadr_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Kadir</a>, <a href="https://commons.wikimedia.org/wiki/File:Chapter_113,_Al-Falaq_(Murattal)_v2_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Felak</a>, <a href="https://commons.wikimedia.org/wiki/File:Chapter_114,_Al-Nas_(Murattal)_v2_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Nâs</a>; bu dosyalar aynı lisansla paylaşılır).</p>
     <p>Yazı tipleri: Amiri ve Rubik; lisans: SIL Open Font License.</p></details>
   <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, XP, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
@@ -732,7 +735,7 @@ function settings() {
   const SAMPLE = "كَتَبَ الطَّالِبُ الدَّرْسَ";
   if ($("#vtC")) $("#vtC").onclick = () => { if (!ttsCap) { toast("Claude sesi bu ekranda kullanılamıyor."); return; } speak(SAMPLE, "claude"); };
   $("#vtD").onclick = () => deviceSpeak(spk(SAMPLE));
-  sesBind();
+  sesBind(); hfzBind();
   app.querySelectorAll("[data-tip]").forEach(b => b.onclick = () => { gate = { sku: b.dataset.tip, a: 6 + Math.floor(Math.random() * 4), b: 6 + Math.floor(Math.random() * 4) }; settings(); const g = $("#gIn"); if (g) g.focus(); });
   const gOk = $("#gOk"); if (gOk) gOk.onclick = () => { const v = +($("#gIn").value || "").trim(); if (v === gate.a * gate.b) { const sku = gate.sku; gate = null; settings(); buyTip(sku); } else toast("Cevap yanlış."); };
   const gNo = $("#gNo"); if (gNo) gNo.onclick = () => { gate = null; settings(); };
@@ -1979,20 +1982,24 @@ function mealBlock(o, k) {
   <details class="meal"><summary>Sadeleştirilmiş anlatım</summary>${own}<p class="src">{{APP_NAME}} çevirisi</p></details>`;
 }
 function textPage(k) {
-  const o = TX[k], [kn, t] = textKnown(o), full = o.v.map(([, it]) => it.map(x => x[0]).join(" ")).join(" "), rd = textReady(o);
+  const o = TX[k], hfzAny = o.k === "a" && o.v.some(([vn]) => hfzHas(o, vn)), hfzGet = o.k === "a" && o.s && HFZ_OK && !hfzIdx && !hfzBusy, [kn, t] = textKnown(o), full = o.v.map(([, it]) => it.map(x => x[0]).join(" ")).join(" "), rd = textReady(o);
   if (pv.hide === undefined) pv.hide = true; // anlamlar varsayılan gizli: dokununca görünür
   if ((S.tb || {})[k] === undefined) { S.tb = S.tb || {}; S.tb[k] = 1; save(); } // okundu
   const newMiss = rd.miss.filter(i => !S.p[i]);
   const readyBox = rd.ready ? `<p class="note ok">✓ Bu metindeki kelimelerin %${Math.round(rd.pct * 100)}’ini biliyorsun: anlamları gizleyip kendin okumayı dene.</p>`
     : rd.t ? `<div class="readybox"><div><b>Okumaya hazırlık: %${Math.round(rd.pct * 100)}</b><span class="mini wide"><i style="width:${Math.round(rd.pct * 100)}%"></i></span><span>${rd.miss.length} kelime eksik${newMiss.length < rd.miss.length ? ` (${rd.miss.length - newMiss.length} tanesini öğreniyorsun)` : ""}. %${Math.round(READY * 100)}’e ulaşınca metni kendin okuyabilirsin.</span></div>${newMiss.length ? `<button class="btn sm primary" id="txPrio">Eksik ${newMiss.length} kelimeyi öne al</button>` : ""}</div>` : "";
   app.innerHTML = `<div class="top"><button class="linkbtn" id="backX">← Ayet ve hadisler</button><div class="streak">bildiğin ${kn}/${t}</div></div>
-  <section class="tile card" style="min-height:0;padding:16px"><div class="mean">${esc(o.t)}</div><div class="tl">${esc(o.ref)}</div>${listenBtn(full, "Tamamını dinle")}</section>
+  <section class="tile card" style="min-height:0;padding:16px"><div class="mean">${esc(o.t)}</div><div class="tl">${esc(o.ref)}</div>${hfzAny ? `<button class="listen" id="hfzAll">🔊 Hâfızdan dinle</button>` : listenBtn(full, "Tamamını dinle")}${hfzGet ? `<p class="note mut" id="hfzTip">Ayetleri bir hâfızın sesinden dinlemek için <button class="linkbtn" id="hfzDl">hâfız okuyuşunu indir</button>.</p>` : ""}</section>
   <div class="pills small" style="margin-top:12px"><button data-h="0" aria-pressed="${!pv.hide}">Anlamları göster</button><button data-h="1" aria-pressed="${!!pv.hide}">Gizle, dokununca göster</button></div>
-  <div class="interlin">${o.v.map(([vn, it]) => it.map((x, j) => `<button class="wchip${x[2] >= 0 && learned(x[2]) ? " known" : ""}${pv.hide ? " hid" : ""}" data-w="${esc(x[0])}"><span class="ar" lang="ar">${x[0]}</span><small>${esc(x[1])}</small></button>`).join("") + (o.k === "a" ? `<span class="vend ar" lang="ar">﴿${String(vn).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d])}﴾</span>` : "")).join("")}</div>
+  <div class="interlin">${o.v.map(([vn, it]) => it.map((x, j) => `<button class="wchip${x[2] >= 0 && learned(x[2]) ? " known" : ""}${pv.hide ? " hid" : ""}" data-w="${esc(x[0])}"><span class="ar" lang="ar">${x[0]}</span><small>${esc(x[1])}</small></button>`).join("") + (o.k === "a" ? (hfzHas(o, vn) ? `<button class="vend ar" lang="ar" data-hv="${vn}" aria-label="${vn}. ayeti hâfızdan dinle">﴿${String(vn).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d])}﴾</button>` : `<span class="vend ar" lang="ar">﴿${String(vn).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d])}﴾</span>`) : "")).join("")}</div>
   <p class="note mut" style="margin:6px 2px">Bir kelimeye dokununca anlamı açılır ve okunur. Yeşil çerçeveli kelimeleri zaten öğrendin.</p>
   ${readyBox}
   ${mealBlock(o, k)}`;
-  $("#backX").onclick = () => { pv = { mode: "texts" }; practice(); };
+  $("#backX").onclick = () => { hfzStop(); pv = { mode: "texts" }; practice(); };
+  const hv = a => app.querySelectorAll("[data-hv]").forEach(b => b.classList.toggle("on", +b.dataset.hv === a));
+  const ha = $("#hfzAll"); if (ha) ha.onclick = () => hfzPlay(o, o.v.map(([vn]) => vn), hv);
+  app.querySelectorAll("[data-hv]").forEach(b => b.onclick = () => hfzPlay(o, [+b.dataset.hv], hv));
+  const hd = $("#hfzDl"); if (hd) hd.onclick = () => { const tip = $("#hfzTip"); hfzInstall(() => { if (hfzBusy && tip) tip.textContent = `Hâfız okuyuşu iniyor… %${Math.round(100 * hfzBusy.n / hfzBusy.t)}`; else if (!hfzBusy && view === "pratik" && pv.mode === "text" && pv.k === k) practice(); }); };
   const tp = $("#txPrio"); if (tp) tp.onclick = () => { const n = prioWords(newMiss); toast(`${n} kelime öne alındı. Çalış sekmesinde sıradaki yeni kelimeler bunlar.`); practice(); };
   app.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { pv.hide = b.dataset.h === "1"; practice(); });
   app.querySelectorAll(".wchip").forEach(b => b.onclick = () => { b.classList.remove("hid"); speak(b.dataset.w); });
