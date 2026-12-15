@@ -46,7 +46,24 @@ else {
   const rapor = JSON.parse(fs.readFileSync(path.join(HAM, "ayet-tum/bolme-raporu.json"), "utf8"));
   const kaynak = JSON.parse(fs.readFileSync(path.join(HAM, "commons/kaynak.json"), "utf8"));
   const tecK = fs.existsSync(path.join(HAM, "kontrol.json")) ? JSON.parse(fs.readFileSync(path.join(HAM, "kontrol.json"), "utf8")) : {};
-  const audioOf = s => [".mp3", ".wav"].map(e => path.join(HAM, "commons", p3(s) + e)).find(f => fs.existsSync(f));
+  const srcOf = s => [".mp3", ".wav"].map(e => path.join(HAM, "commons", p3(s) + e)).find(f => fs.existsSync(f));
+  // Bazı Commons kayıtları VBR MP3: hem tarayıcı hem ffmpeg'in hızlı (-ss girdi) atlaması bunlarda saniyeyi yaklaşık bulur ve
+  // kesim birkaç saniye kayar. Bu yüzden VBR kayıtlar bir kez baştan sona çözülüp WAV'a yazılır (24 kHz mono); bütün kesim,
+  // dinletme ve sessizlik ölçümü o dosyadan yapılır (WAV'da atlama kesin). CBR MP3 ve WAV kaynaklar olduğu gibi kullanılır.
+  const isVbr = f => { if (!f.endsWith(".mp3")) return false; const r = spawnSync(process.env.FFPROBE || "ffprobe", ["-v", "error", "-select_streams", "a", "-read_intervals", "%+120", "-show_entries", "packet=size", "-of", "csv=p=0", f], { encoding: "utf8" }); return new Set(r.stdout.split(/\s+/).filter(Boolean)).size > 2; };
+  const vbrMemo = {};
+  const audioOf = s => {
+    const src = srcOf(s); if (!src) return null;
+    if (vbrMemo[s] === undefined) vbrMemo[s] = isVbr(src);
+    if (!vbrMemo[s]) return src;
+    const w = path.join(MYHAM, "wav", p3(s) + ".wav");
+    if (!fs.existsSync(w)) {
+      fs.mkdirSync(path.dirname(w), { recursive: true }); console.log(`VBR kayıt çözülüyor: sure ${s} (bir kez)…`);
+      const r = spawnSync(FF, ["-y", "-v", "error", "-i", src, "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", w + ".tmp.wav"]);
+      if (r.status !== 0) throw new Error("ffmpeg: sure " + s); fs.renameSync(w + ".tmp.wav", w);
+    }
+    return w;
+  };
   const Q = {}; for (const l of fs.readFileSync(TANZIL, "utf8").split(/\r?\n/)) { const m = l.match(/^(\d+)\|(\d+)\|(.*)$/); if (m) Q[m[1] + ":" + m[2]] = m[3]; }
   const strip = s => s.normalize("NFC").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08F0-\u08FF]/g, "").replace(/[ٱأإآ]/g, "ا").replace(/[ىی]/g, "ي").replace(/ءا/g, "ا").replace(/\s+/g, " ").trim();
   const BSM = strip(Q["1:1"]);
@@ -94,12 +111,12 @@ else {
         let body = ""; req.on("data", c => body += c); req.on("end", () => { const d = JSON.parse(body); K[d.key] = { start: d.start, end: d.end, ok: d.ok, not: d.not }; fs.writeFileSync(kf, JSON.stringify(K, null, 1) + "\n"); res.end("ok"); });
         return;
       }
-      const m = req.url.match(/^\/sure\/(\d+)$/);
+      // Dinletilen parça sunucuda, paketle aynı kaynaktan ve aynı yöntemle kesilir (tarayıcı uzun kayıtta saniyeyi şaşırmasın)
+      const m = req.url.match(/^\/kes\/(\d+)\/([\d.]+)\/([\d.]+)$/);
       if (m) {
         const f = audioOf(+m[1]); if (!f) { res.writeHead(404); return res.end(); }
-        const size = fs.statSync(f).size, type = f.endsWith(".wav") ? "audio/wav" : "audio/mpeg", r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
-        if (r) { const a = r[1] ? +r[1] : 0, b = r[2] ? +r[2] : size - 1; res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${a}-${b}/${size}`, "Accept-Ranges": "bytes", "Content-Length": b - a + 1 }); fs.createReadStream(f, { start: a, end: b }).pipe(res); }
-        else { res.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes" }); fs.createReadStream(f).pipe(res); }
+        const r = spawnSync(FF, ["-v", "error", "-ss", m[2], "-to", m[3], "-i", f, "-ac", "1", "-ar", "24000", "-f", "wav", "-"], { maxBuffer: 64 << 20 });
+        res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": r.stdout.length, "Cache-Control": "no-store" }); res.end(r.stdout);
         return;
       }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); res.end(page);
@@ -152,7 +169,7 @@ button.p{background:#1E7A62;color:#fff;border-color:#1E7A62}.t{font-variant-nume
 const items = ${JSON.stringify(items)};
 const au = new Audio(); let stopAt = null, cur = null;
 au.ontimeupdate = () => { if (stopAt != null && au.currentTime >= stopAt) { au.pause(); stopAt = null; } };
-function play(it, a, b) { if (cur !== it.s) { au.src = "/sure/" + it.s; cur = it.s; } const go = () => { au.currentTime = a; stopAt = b; au.play(); }; au.readyState >= 1 ? go() : au.addEventListener("loadedmetadata", go, { once: true }); }
+function play(it, a, b) { au.src = "/kes/" + it.s + "/" + a.toFixed(2) + "/" + b.toFixed(2); stopAt = null; au.play(); }
 function save(it) { fetch("/kaydet", { method: "POST", body: JSON.stringify({ key: it.key, start: +it.start.toFixed(2), end: +it.end.toFixed(2), ok: it.ok, not: it.not }) }); sum(); }
 function sum() { document.getElementById("sum").textContent = items.filter(x => x.ok).length + " / " + items.length + " onaylı"; }
 const f = x => x.toFixed(2), B = (a, d, i) => \`<button data-a="\${a}" data-d="\${d}" data-i="\${i}">\${d > 0 ? "+" : "−"}\${String(Math.abs(d)).replace(".", ",")}</button>\`;
