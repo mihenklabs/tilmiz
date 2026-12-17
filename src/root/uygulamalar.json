@@ -1,5 +1,31 @@
 [
   {
+    "slug": "arapca",
+    "name": "Tilmiz Arapça",
+    "repo": "tilmiz",
+    "ar": "عَرَبِيّ",
+    "color": "#1F3A68",
+    "tagline": "Arapça kelime, dil bilgisi, ayet ve hadis okuma pratiği.",
+    "features": [
+      [
+        "Kelime çalışması",
+        "11.700'den fazla kelime, aralıklı tekrarla."
+      ],
+      [
+        "Dil bilgisi",
+        "A1'den C2'ye 26 ders, adım adım."
+      ],
+      [
+        "Ayet ve hadis",
+        "70 metin kelime kelime, ayetlerde hâfız okuyuşu."
+      ],
+      [
+        "Çeviri ve sözlük",
+        "Arapça, Türkçe ve İngilizce arasında."
+      ]
+    ]
+  },
+  {
     "slug": "osmanlica",
     "name": "Tilmiz Osmanlıca",
     "repo": "tilmiz-osmanlica",
