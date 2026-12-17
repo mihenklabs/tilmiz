@@ -28,7 +28,7 @@ export function loadParts() {
 
 const fill = (tpl, head, scripts) => tpl.replace("<!-- @head -->\n", head).replace("<!-- @scripts -->\n", scripts);
 const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).map(a => ({ name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url: `https://${cfg.githubUser}.github.io/${a.repo}/` })));
-const names = s => s.replaceAll("{{DIGER_APPS}}", DIGER_APPS).replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
+const names = s => s.replaceAll("{{DIGER_APPS}}", DIGER_APPS).replaceAll("{{APP_BRAND}}", cfg.name.split(" ")[0]).replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
   .replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
   .replaceAll("{{FINGERPRINTS}}", JSON.stringify((cfg.fingerprints || []).map(f => f.sha256)))
   .replaceAll("{{PLAY_BILLING}}", cfg.playBilling ? "1" : "0")

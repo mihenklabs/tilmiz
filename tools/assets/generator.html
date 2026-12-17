@@ -68,17 +68,31 @@ function mono(size) {
   return cv;
 }
 
+// Android uyarlanabilir simge katmanları (108 dp, xxxhdpi 432 px). Ön katmandaki harf 66 dp güvenli alanın içinde kalır.
+// Arka: zemin + desen; ön: harf (saydam zemin); tek renkli: Android 13+ temalı simge için siluet.
+function adaptive(kind) {
+  const s = 432, cv = document.createElement("canvas"); cv.width = cv.height = s;
+  const ctx = cv.getContext("2d");
+  if (kind === "bg") { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, s, s); pattern(ctx, s, s, s / 4); }
+  else teh(ctx, s / 2, s / 2, s * 0.5, kind === "mono" ? "#FFFFFF" : null);
+  return cv;
+}
+
 function feature() {
   const w = 1024, h = 500, cv = document.createElement("canvas"); cv.width = w; cv.height = h;
   const ctx = cv.getContext("2d");
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h);
   pattern(ctx, w, h, 112);
   ctx.fillStyle = C.ink; ctx.textBaseline = "alphabetic";
-  ctx.font = "700 96px Rubik"; ctx.fillText(cfg.name, 72, 232);
-  ctx.font = "400 36px Rubik"; ctx.globalAlpha = .92;
-  ctx.fillText("Arapça kelime, dil bilgisi", 74, 302);
-  ctx.fillText("ve okuma pratiği", 74, 352);
+  // Ad app.config.json'dan; sığmazsa (simgenin soluna, en çok 560 px) yazı küçülür
+  let fs = 96; ctx.font = `700 ${fs}px Rubik`;
+  while (ctx.measureText(cfg.name).width > 560 && fs > 48) { fs -= 2; ctx.font = `700 ${fs}px Rubik`; }
+  ctx.fillText(cfg.name, 72, 232);
+  ctx.font = "400 34px Rubik"; ctx.globalAlpha = .92;
+  ctx.fillText("Kelime, dil bilgisi, ayet ve", 74, 302);
+  ctx.fillText("hadis okuma pratiği", 74, 350);
   ctx.globalAlpha = 1;
+  ctx.font = "700 26px Rubik"; ctx.fillStyle = C.saffron; ctx.fillText("Ücretsiz · reklamsız", 74, 410);
   teh(ctx, 830, 250, 330);
   return cv;
 }
@@ -93,6 +107,9 @@ async function make() {
     "monochrome-192": mono(192),
     "play-icon-512": icon(512, {}),
     "feature-graphic": feature(),
+    "adaptive-bg": adaptive("bg"),
+    "adaptive-fg": adaptive("fg"),
+    "adaptive-mono": adaptive("mono"),
   };
   const out = document.getElementById("out"); out.innerHTML = "";
   for (const [k, cv] of Object.entries(list)) { cv.title = k; out.appendChild(cv); }
@@ -100,7 +117,7 @@ async function make() {
 }
 async function saveAll(list) {
   for (const [k, cv] of Object.entries(list)) await fetch("save?name=" + k, { method: "POST", body: cv.toDataURL("image/png") });
-  document.getElementById("st").textContent = "kaydedildi";
+  document.getElementById("st").textContent = "kaydedildi"; window.__saved = true;
 }
 let L;
 make().then(l => { L = l; if (location.search.includes("auto=1")) saveAll(L); });

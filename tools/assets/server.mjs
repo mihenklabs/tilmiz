@@ -15,6 +15,9 @@ const TARGETS = {
   "monochrome-192": "src/pwa/icons/monochrome-192.png",
   "play-icon-512": "store/play-icon-512.png",
   "feature-graphic": "store/feature-graphic-1024x500.png",
+  "adaptive-bg": "android/src/main/res/drawable-nodpi/tilmiz_ic_bg.png",
+  "adaptive-fg": "android/src/main/res/drawable-nodpi/tilmiz_ic_fg.png",
+  "adaptive-mono": "android/src/main/res/drawable-nodpi/tilmiz_ic_mono.png",
 };
 const TYPES = { ".html": "text/html; charset=utf-8", ".woff2": "font/woff2", ".css": "text/css", ".json": "application/json" };
 
@@ -27,6 +30,7 @@ http.createServer((req, res) => {
     req.on("data", c => chunks.push(c));
     req.on("end", () => {
       const b64 = Buffer.concat(chunks).toString("utf8").replace(/^data:image\/png;base64,/, "");
+      fs.mkdirSync(path.dirname(path.join(root, TARGETS[name])), { recursive: true });
       fs.writeFileSync(path.join(root, TARGETS[name]), Buffer.from(b64, "base64"));
       console.log("yazıldı", TARGETS[name]);
       res.writeHead(200); res.end("ok");
@@ -40,4 +44,4 @@ http.createServer((req, res) => {
   if (!f || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-cache" });
   res.end(fs.readFileSync(f));
-}).listen(8091, () => console.log("http://localhost:8091/"));
+}).listen(+process.env.PORT || 8091, () => console.log("http://localhost:8091/"));

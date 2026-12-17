@@ -16,7 +16,7 @@
         android:textSize="13sp"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="Tilmiz" />
+        android:text="Tilmiz Arapça" />
     <TextView
         android:id="@+id/w_due"
         android:layout_width="match_parent"

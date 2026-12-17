@@ -293,7 +293,7 @@ function header() {
   const c = counts(); ensureDay();
   const limit = newLimit(), st = streakNow(), started = Object.keys(S.p).length;
   return `
-  <div class="top"><div class="brand"><span class="ar" lang="ar">ت</span>{{APP_NAME}}</div><div class="streak">${st ? "🔥 " + st + " gün üst üste" : "Bugün ilk çalışmanı yap"}</div></div>
+  <div class="top"><div class="brand"><span class="ar" lang="ar">ت</span>{{APP_BRAND}}</div><div class="streak">${st ? "🔥 " + st + " gün üst üste" : "Bugün ilk çalışmanı yap"}</div></div>
 `;
 }
 function cardInfo(w) {
