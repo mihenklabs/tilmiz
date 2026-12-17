@@ -68,7 +68,7 @@ public class TilmizWidget extends AppWidgetProvider {
         int streak = m.optInt("streak", 0);
 
         String top;
-        if (!m.has("streak")) top = "Tilmiz";
+        if (!m.has("streak")) top = "Tilmiz Arapça";
         else if (today.equals(last)) top = "🔥 " + streak + " gün · bugün çalıştın";
         else if (yesterday.equals(last) && streak > 0) top = "🔥 " + streak + " gün · bugün devam et";
         else top = "Bugün birkaç kelimeyle başla";

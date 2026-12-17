@@ -231,7 +231,7 @@ test("ayet sayfasında kaynaklı meal ve atıf; zayıf rivayet listede yok", () 
   assert.match(a.text(), /HadeethEnc\.com/);
   assert.match(a.text(), /Hüküm: Sahih/);
   a.click("#backX"); a.click('[data-x="23"]');
-  assert.match(a.text(), /Tilmiz çevirisi \(kaynakta Türkçesi bulunamadı\)/);
+  assert.match(a.text(), /Tilmiz Arapça çevirisi \(kaynakta Türkçesi bulunamadı\)/);
   assert.deepEqual(a.errors, []);
   a.close();
 });

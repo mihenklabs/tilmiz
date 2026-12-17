@@ -697,6 +697,7 @@ function settings() {
     <div class="row" style="margin-top:4px">${IN_CLAUDE ? `<button class="btn" id="vtC">Claude sesini dene</button>` : ""}<button class="btn" id="vtD">${IN_CLAUDE ? "Telefonun sesini dene" : "Sesi dene"}</button></div></div>
   ${sesBox()}
   ${hfzBox()}
+  ${appsBox()}
   <div class="set"><h3>Otomatik geçiş</h3><p>Cevabı gösterdikten sonra sonraki karta kendiliğinden geçer. “Devam”a basarak beklemeden de geçebilirsin.</p>
     <p style="margin:0 0 6px;color:var(--ink)">Doğru cevapta</p><div class="pills" style="margin-bottom:12px">${[0, 1.5, 2, 3].map(n => pill("okSec", n, n ? String(n).replace(".", ",") + " sn" : "Kapalı")).join("")}</div>
     <p style="margin:0 0 6px;color:var(--ink)">Yanlış cevapta</p><div class="pills">${[0, 3, 4, 6].map(n => pill("badSec", n, n ? n + " sn" : "Kapalı")).join("")}</div></div>

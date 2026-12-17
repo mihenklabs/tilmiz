@@ -9,6 +9,9 @@
 const USE_REVIEW = 60;      // dk
 const NQ_EVERY = 3;         // gün
 const PLAY_ID = "{{PACKAGE_ID}}";
+// Tilmiz ailesinin diğer uygulamaları (derlemede src/root/uygulamalar.json'dan): Ayarlar'da bölüm, 3 saat kullanımdan sonra bir kez kart
+const APPS = {{DIGER_APPS}};
+const USE_PROMO = 180;      // dk
 let lastTouch = 0, natCaps = {};
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, { capture: true, passive: true });
 document.addEventListener("keydown", () => { lastTouch = Date.now(); }, { capture: true });
@@ -55,8 +58,21 @@ function notifCardOn() {
   if (q.s !== dayStr()) { if (daysSince(q.s) < NQ_EVERY) return false; q.s = dayStr(); save(); }
   return true;
 }
+function promoCardOn() {
+  if (IN_CLAUDE || !APPS.length || (S.use || 0) < USE_PROMO || reviewDue()) return false;
+  const ap = S.ap = S.ap || {};
+  if (ap.done) return false;
+  if (!ap.d) { ap.d = dayStr(); save(); }
+  if (ap.d !== dayStr()) { ap.done = 1; save(); return false; } // tek sefer
+  return true;
+}
+const appLinks = () => `<div class="apps">${APPS.map(a => `<a class="app" href="${a.url}" target="_blank" rel="noopener" style="--ac:${a.color}"><span class="ai" lang="ar">${a.ar}</span><span><b>${esc(a.name)}</b><small>${esc(a.tagline)}</small></span></a>`).join("")}</div>`;
+function appsBox() {
+  if (IN_CLAUDE || !APPS.length) return "";
+  return `<div class="set"><h3>Diğer Tilmiz uygulamaları</h3><p>Aynı ailenin ücretsiz ve reklamsız uygulamaları.</p>${appLinks()}</div>`;
+}
 function nudgeCard() {
-  if (reviewCardOn()) return `<section class="nudge" id="rvCard"><b>⭐ {{APP_NAME}}’i değerlendir</b>
+  if (reviewCardOn()) return `<section class="nudge" id="rvCard"><b>⭐ {{APP_NAME}} uygulamasını değerlendir</b>
     <p>Bir saattir {{APP_NAME}} ile çalışıyorsun. Yıldızın ve yorumun Play Store’da görünür; başka öğrencilerin uygulamayı bulmasına ve bizim onu geliştirmemize yardım eder.</p>
     <div class="row"><a class="btn primary" id="rvGo" href="intent://details?id=${PLAY_ID}#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=${encodeURIComponent("https://play.google.com/store/apps/details?id=" + PLAY_ID)};end" rel="noopener">Play Store’da puan ver</a><button class="btn" id="rvNo">Şimdi değil</button></div></section>`;
   if (notifCardOn()) {
@@ -66,9 +82,14 @@ function nudgeCard() {
     <div class="row">${den ? `<button class="btn" id="nqLater">Tamam</button>` : `<button class="btn primary" id="nqGo">İzin ver</button><button class="btn" id="nqLater">Sonra</button>`}</div>
     <div class="links"><button class="linkbtn" id="nqOff">Bir daha gösterme</button></div></section>`;
   }
+  if (promoCardOn()) return `<section class="nudge" id="apCard"><b>🌱 Diğer Tilmiz uygulamaları</b>
+    <p>{{APP_NAME}} ile çalışmayı sevdiysen ailemizin diğer uygulamalarını da dene; hepsi ücretsiz ve reklamsız.</p>${appLinks()}
+    <div class="row"><button class="btn" id="apNo">Kapat</button></div></section>`;
   return "";
 }
 function bindNudge(redraw) {
+  const ap = $("#apNo"); if (ap) ap.onclick = () => { S.ap = Object.assign(S.ap || {}, { done: 1 }); save(); redraw(); };
+  app.querySelectorAll("#apCard a.app").forEach(x => x.addEventListener("click", () => { S.ap = Object.assign(S.ap || {}, { done: 1, how: "open" }); save(); }));
   const g = $("#rvGo"); if (g) g.onclick = () => { S.rv = Object.assign(S.rv || {}, { done: 1, how: "store" }); save(); setTimeout(redraw, 300); };
   const n = $("#rvNo"); if (n) n.onclick = () => { S.rv = Object.assign(S.rv || {}, { done: 1, how: "no" }); save(); redraw(); };
   const a = $("#nqGo"); if (a) a.onclick = async () => { const ok = await askNotif(); if (ok) toast("Hatırlatmalar açıldı."); else (S.nq = S.nq || {}).h = dayStr(); save(); redraw(); };

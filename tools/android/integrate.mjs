@@ -81,7 +81,7 @@ export function integrate(proj) {
   patch(path.join(app, "AndroidManifest.xml"), [
     [".widget.TilmizWidget", "    </application>",
       a => `        <!-- Tilmiz ana ekran widget'ı (tools/android/integrate.mjs) -->
-        <receiver android:name=".widget.TilmizWidget" android:exported="false" android:label="Tilmiz">
+        <receiver android:name=".widget.TilmizWidget" android:exported="false" android:label="Tilmiz Arapça">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

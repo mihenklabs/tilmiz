@@ -75,7 +75,7 @@ test("bildirim izni: kart üç günde bir çıkar, Sonra o gün gizler, Bir daha
 
 test("bildirim izni reddedilmişse telefon ayarları anlatılır; yeni kullanıcıya ve kapalı hatırlatmada çıkmaz", () => {
   let a = openApp({ state: base(), beforeParse: withNotif("denied") });
-  assert.match(a.$("#nqCard").textContent, /Ayarlar → Uygulamalar → Tilmiz → Bildirimler/);
+  assert.match(a.$("#nqCard").textContent, /Ayarlar → Uygulamalar → Tilmiz Arapça → Bildirimler/);
   assert.equal(a.$("#nqGo"), null);
   a.close();
   a = openApp({ state: { ...base(), p: {} }, beforeParse: withNotif("default") });
@@ -99,6 +99,25 @@ test("widget verisi: bekleyen tekrar, önümüzdeki 7 günün tekrar zamanları 
   assert.equal(d.next[0], (now + 60) * 60000);
   assert.equal(d.last, "2026-01-01");
   assert.ok(d.words.length >= 1 && d.words.every(w => /^\d{4}-\d\d-\d\d$/.test(w.d) && w.ar && w.tr));
+  assert.deepEqual(a.errors, []);
+  a.close();
+});
+
+test("çapraz tanıtım: 3 saatten sonra bir kez Tilmiz ailesi kartı; Ayarlar'da her zaman", () => {
+  let a = openApp({ state: base({ use: 170, rv: { done: 1 } }) });
+  assert.equal(a.$("#apCard"), null);
+  a.close();
+  a = openApp({ state: base({ use: 200, rv: { done: 1 } }) });
+  assert.ok(a.$("#apCard"));
+  const links = a.$$("#apCard a.app").map(x => x.getAttribute("href"));
+  assert.deepEqual(links, ["https://mihenklabs.github.io/tilmiz-osmanlica/", "https://mihenklabs.github.io/tilmiz-tecvid/"]);
+  a.click("#apNo");
+  assert.equal(a.$("#apCard"), null);
+  assert.equal(a.ev("S.ap.done"), 1);
+  a.close();
+  a = openApp({ state: base({ use: 10 }), hash: "ayarlar" });
+  assert.match(a.text(), /Diğer Tilmiz uygulamaları/);
+  assert.match(a.text(), /Tilmiz Osmanlıca/);
   assert.deepEqual(a.errors, []);
   a.close();
 });

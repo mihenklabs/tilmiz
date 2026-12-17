@@ -27,7 +27,8 @@ export function loadParts() {
 }
 
 const fill = (tpl, head, scripts) => tpl.replace("<!-- @head -->\n", head).replace("<!-- @scripts -->\n", scripts);
-const names = s => s.replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
+const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).map(a => ({ name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url: `https://${cfg.githubUser}.github.io/${a.repo}/` })));
+const names = s => s.replaceAll("{{DIGER_APPS}}", DIGER_APPS).replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
   .replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
   .replaceAll("{{FINGERPRINTS}}", JSON.stringify((cfg.fingerprints || []).map(f => f.sha256)))
   .replaceAll("{{PLAY_BILLING}}", cfg.playBilling ? "1" : "0")
@@ -171,7 +172,7 @@ export function buildRoot(out = r("dist/root")) {
   const donate = /^https:\/\//.test(cfg.donateUrl || "");
   const home = `https://${cfg.githubUser}.github.io/`, app = home + cfg.repo + "/";
   const FAQ = [
-    ["Tilmiz gerçekten ücretsiz mi?", "Evet. Reklam, abonelik ya da kilitli içerik yok; bütün bölümler herkese açık."],
+    [`${cfg.name} gerçekten ücretsiz mi?`, "Evet. Reklam, abonelik ya da kilitli içerik yok; bütün bölümler herkese açık."],
     ["Hesap açmam gerekiyor mu?", "Hayır. İlerlemen yalnızca kendi cihazında saklanır. Telefon değiştirirken Ayarlar’dan yedek dosyası alıp yeni cihazda geri yükleyebilirsin."],
     ["Arap harflerini hiç bilmiyorum, kullanabilir miyim?", "Evet. Pratik bölümündeki Elifbâ kısmı harfleri, harekeleri ve okumayı adım adım öğretir; kelimelerin okunuşu Latin harfleriyle de yazılıdır."],
     ["Kur’an Arapçası mı, günlük Arapça mı?", "İkisi de. Kelimeler sık kullanılandan seyreğe sıralı; günlük dil, klasik Arapça ve Kur’an’da geçen kelimeler bir arada. Gelişim ekranı Kur’an’ın ve film altyazılarının ne kadarını anladığını gösterir."],
@@ -237,7 +238,7 @@ export function buildTwa(out = r("dist/twa/twa-manifest.json")) {
   const host = `${cfg.githubUser}.github.io`, base = `https://${host}/${cfg.repo}/`;
   const [maj, min = 0, pat = 0] = pkgVersion.split(".").map(Number);
   const m = {
-    packageId: cfg.packageId, host, name: `${cfg.name} – Arapça öğren`, launcherName: cfg.shortName,
+    packageId: cfg.packageId, host, name: cfg.name, launcherName: cfg.shortName,
     display: "standalone", orientation: "portrait", themeColor: cfg.themeColor, themeColorDark: "#10161D",
     navigationColor: cfg.themeColor, navigationColorDark: "#10161D", navigationDividerColor: cfg.themeColor, navigationDividerColorDark: "#10161D",
     backgroundColor: "#EEF2F1", enableNotifications: true, splashScreenFadeOutDuration: 300, startUrl: `/${cfg.repo}/`,

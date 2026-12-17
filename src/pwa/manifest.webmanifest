@@ -1,5 +1,5 @@
 {
-  "name": "{{APP_NAME}} – Arapça öğren",
+  "name": "{{APP_NAME}}",
   "short_name": "{{APP_SHORT}}",
   "description": "Arapça kelime, dil bilgisi, ayet ve hadis okuma pratiği.",
   "lang": "tr",
