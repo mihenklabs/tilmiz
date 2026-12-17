@@ -100,6 +100,21 @@ export function integrate(proj) {
     ["enableSiteSettingsShortcut: 'false'", "enableSiteSettingsShortcut: 'true',", () => "enableSiteSettingsShortcut: 'false',"],
   ]);
 
+  // 2d) Ad ve sürüm app.config.json / package.json'dan (simge altındaki ad = shortName). Her çalıştırmada güncellenir.
+  const cfg = JSON.parse(fs.readFileSync(path.join(root, "app.config.json"), "utf8"));
+  const ver = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
+  const [ma, mi = 0, pa = 0] = ver.split(".").map(Number), code = ma * 10000 + mi * 100 + pa;
+  const q = s => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const g = path.join(proj, "app/build.gradle");
+  let gs = fs.readFileSync(g, "utf8");
+  for (const [re, val] of [[/^(\s*name: )'[^']*'/m, `$1'${q(cfg.name)}'`], [/^(\s*launcherName: )'[^']*'/m, `$1'${q(cfg.shortName)}'`], [/^(\s*versionCode )\d+/m, `$1${code}`], [/^(\s*versionName )"[^"]*"/m, `$1"${ver}"`]]) {
+    if (!re.test(gs)) throw new Error("build.gradle: " + re + " bulunamadı");
+    gs = gs.replace(re, val);
+  }
+  fs.writeFileSync(g, gs);
+  const tm = path.join(proj, "twa-manifest.json");
+  if (fs.existsSync(tm)) { const m = JSON.parse(fs.readFileSync(tm, "utf8")); Object.assign(m, { name: cfg.name, launcherName: cfg.shortName, appVersion: ver, appVersionCode: code }); fs.writeFileSync(tm, JSON.stringify(m, null, 2) + "\n"); }
+
   // 3) Google Play uygulama içi değerlendirme kitaplığı (PlanBridge.review)
   patch(path.join(proj, "app/build.gradle"), [
     ["com.google.android.play:review", "dependencies {\n",
