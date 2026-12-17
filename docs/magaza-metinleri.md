@@ -1,9 +1,9 @@
 # Play mağaza metinleri (Türkçe)
 
 ## Uygulama adı (en çok 30 karakter)
-Tilmiz Arapça
+Tilmiz – Arapça öğren
 
-(Ad app.config.json `name` ile aynı olmalı. Play'deki adı değiştirmek kullanıcı onayıyla yapılır.)
+(Kullanıcı kararı, 17 Aralık 2026: mağazada bu ad kalır. Yerine göre “Tilmiz”, “Tilmiz Arapça” ya da “Tilmiz – Arapça öğren” kullanılır: uygulama adı app.config.json `name` = Tilmiz Arapça, simge altı `shortName` = Arapça, uygulama içi marka Tilmiz.)
 
 ## Kısa açıklama (en çok 80 karakter)
 Ücretsiz ve reklamsız Arapça: kelime, dil bilgisi, ayet ve hadis okuma pratiği
