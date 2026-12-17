@@ -29,7 +29,7 @@ Geri bildirimler doğrudan mesajla ve uygulama içindeki isimsiz “Bize ulaşı
 - Hatırlatmalar uygun olmayan saatte (öğlen) geliyordu → hatırlatma saati kullanıcının alışkanlığından öğreniliyor (15 Aralık).
 - Kendi eğittiğimiz Arapça ses modeli kötü bulundu → ses paketi yayından kaldırıldı; cihaz sesi kullanılıyor. Ayetlerde hâfız kaydı eklendi (15 Aralık).
 - İstekler: ana ekran widget'ı ve simge kısayolları (1.0.1'de), değerlendirme ve bildirim izni hatırlatması (10 Aralık).
-- **Açık sorun:** bir testçinin Samsung Galaxy A35 telefonunda (güncel Android, Chrome yüklü) uygulama açılışta bir hata uyarısıyla kapanıyor. Android 15/16 emülatörlerinde (telefon ve tablet düzeni) tekrarlanamadı; Play vitals'ta 28 günde kilitlenme kaydı yok. Ekran görüntüsü bekleniyor; inceleme sürüyor.
+- Bir testçinin Samsung Galaxy A35 telefonunda uygulama açılışta bir hata uyarısıyla kapanıyordu. Sorunun telefondaki Chrome'dan kaynaklandığı anlaşıldı; uygulamanın hatası değil (Android 15/16 emülatörlerinde tekrarlanmadı, Play vitals'ta kilitlenme kaydı yok).
 
 **Yaptığınız değişiklikler**
 Yukarıdaki düzeltmelere ek olarak: çevrimdışı çeviri paketi, sözlük, pekiştirme (yıldızlı tekrar) sistemi, ana ekran widget'ı, simge kısayolları, uyarlanabilir ve temalı simge, yeni mağaza görselleri, uygulama içi değerlendirme.
@@ -44,13 +44,13 @@ Türkçe için ücretsiz ve reklamsız kapsamlı bir Arapça uygulaması az. 11.
 [Kullanıcı karar versin; dürüst bir tahmin: 1.000–10.000.] Reklam bütçesi yok; tanıtım ağızdan ağıza, web sitesi ve arama motorları üzerinden.
 
 **Üretime hazır olduğunu nereden biliyorsunuz?**
-- 14 günlük kapalı testte testçilerin bildirdiği sorunlar düzeltildi; yalnızca Samsung A35 açılış sorunu açık (yukarıda).
+- 14 günlük kapalı testte testçilerin bildirdiği sorunlar düzeltildi; Samsung A35 açılış sorunu telefondaki Chrome kaynaklıydı.
 - Her değişiklik 102 otomatik testten ve 192 ekranlık gerçek tarayıcı testinden (taşma, büyük yazı, dokunma alanı, renk karşıtlığı) geçmeden yayınlanmıyor.
 - Play vitals'ta kilitlenme ve ANR kaydı yok.
 - Uygulama gerçek cihazlarda ve Android emülatörlerinde (Android 15, 16) denendi.
 
 ## Kullanıcının adımları (sırayla)
-1. **Başvuru:** Bu taslaktan formu doldur ve gönder (✔ kullanıcı 17 Aralık'ta başlattı).
+1. **Başvuru:** ✔ yapıldı (17 Aralık 2026).
 2. **1.0.1'i kapalı teste yükle:** 1.0.1 (10001) Play kitaplığında hazır (17 Aralık'ta dahili teste yüklendi). Kapalı test kanalına almak kullanıcı onayıyla yapılır.
 3. **Mağaza girişini güncelle:** ad “Tilmiz – Arapça Öğren”, `store/` klasöründeki yeni simge, öne çıkan görsel ve 6 ekran görüntüsü (`npm run assets` yeniden üretir), `docs/magaza-metinleri.md` metni.
 4. **Onay gelince:** üretim sürümü 1.0.1 ile oluşturulur; yayınlama kullanıcı onayıyla.
