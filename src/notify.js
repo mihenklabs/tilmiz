@@ -104,7 +104,7 @@ function remMessage(at, gap, ctx) {
   if (ctx.lesson) C.push(["ders", `Yeni ders: ${ctx.lesson}`, "Kısa bir dil bilgisi dersi seni bekliyor."]);
   if (gap >= 4 && gap <= 10) C.push(["ozledik", "Arapçan seni bekliyor", `Kaldığın yerden devam et; ${due ? fmt(due) + " kelimeyi tazelemek" : "birkaç kelime"} yeter.`]);
   if (gap > 10) C.push(["donus", "Yeniden başlamak kolay", "Bugün sadece 5 kelime: geri dönmek için güzel bir gün."]);
-  C.push(["genel", `${name} ile 5 dakika`, ctx.goal ? `Günlük hedefin ${ctx.goal} XP. Hadi başlayalım!` : "Hadi birkaç kelime çalışalım!"]);
+  C.push(["genel", `${name} ile 5 dakika`, ctx.goal ? `Günlük hedefin ${ctx.goal} çalışma puanı. Hadi başlayalım!` : "Hadi birkaç kelime çalışalım!"]);
   const recent = ctx.recent || [];
   const pick = C.find(c => !recent.includes(c[0])) || C[0];
   return { kind: pick[0], title: pick[1], body: pick[2] };

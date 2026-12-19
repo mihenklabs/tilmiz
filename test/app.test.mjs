@@ -209,7 +209,7 @@ test("Bize ulaşın: form adresi varsa uygulama içi form (e-posta istemez); yok
   assert.equal(sent.length, 1);
   assert.match(sent[0][0], /formResponse/);
   assert.match(decodeURIComponent(sent[0][1].replace(/\+/g, " ")), /Bir kelimenin anlamı yanlış\..*Hata/s);
-  assert.match(c.text(), /Teşekkürler/);
+  assert.match(c.text(), /Gönderildi\. Google Formlar/);
   noErrors(c); c.close();
 });
 

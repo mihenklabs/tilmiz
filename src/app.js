@@ -40,7 +40,25 @@ function when(m) {
   if (d < 1440) return Math.round(d / 60) + " saat sonra";
   return Math.round(d / 1440) + " gün sonra";
 }
-function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2400); }
+// act: {label, fn} verilirse bildirimde bir düğme olur (ör. "Geri al") ve biraz daha uzun kalır
+function toast(t, act) {
+  const el = $("#toast"); clearTimeout(toast.t);
+  if (act) { el.innerHTML = `<span></span><button class="tact"></button>`; el.firstChild.textContent = t; const b = el.lastChild; b.textContent = act.label; b.onclick = () => { el.classList.remove("on", "act"); act.fn(); }; el.classList.add("act"); }
+  else { el.textContent = t; el.classList.remove("act"); }
+  el.classList.add("on"); toast.t = setTimeout(() => el.classList.remove("on", "act"), act ? 6000 : 2400);
+}
+// A3: hatalı bulunan çeviri yalnızca kullanıcının listesinden gizlenir (geri alınabilir); düzeltme önerisi ayrı, geri bildirim formuyla gider
+function hideWord(i, after) {
+  S.flag[i] = 1; save();
+  toast("Listenden gizlendi.", { label: "Geri al", fn: () => { delete S.flag[i]; save(); toast("Geri alındı; kelime yeniden sorulacak."); render(); } });
+  if (after) after();
+}
+let fbPrefill = "";
+function suggestFix(i) {
+  const w = W[i]; fbKind = "Çeviri hatası"; fbPrefill = `Kelime: ${w[0]} (${w[1]}) · şu anki anlam: “${w[2]}”. Doğrusu: `;
+  location.hash = "#ayarlar";
+  setTimeout(() => { const d = $("#fbD"); if (d) { d.open = true; const t = $("#fbT"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.dispatchEvent(new Event("input")); d.scrollIntoView({ block: "center" }); } } }, 80);
+}
 
 // ---------- state ----------
 const KEY = "elifba-kelime-v1";
@@ -211,6 +229,12 @@ function counts() {
 let recent = [], sinceNew = 0, more = false, cur = null, retry = [], cardNo = 0;
 let hist = [], viewing = null, advTimer = null;
 function pushHist(e) { hist.push(e); if (hist.length > 30) hist.shift(); }
+// "Önceki kart": cevaplanan kart da geçmişe yazıldığı için, ekrandaki kartın kendisi atlanır (A1)
+function prevIdx() {
+  let i = hist.length - 1;
+  if (i >= 0 && cur && cur.type === "q" && cur.picked !== null && cur.picked !== undefined && hist[i].type === "q" && hist[i].id === cur.id) i--;
+  return i;
+}
 const secs = ok => +(ok ? S.set.okSec : S.set.badSec) || 0;
 const RETRY_GAP = 3; // yanlış bilinen kelime en az bu kadar kart sonra yeniden sorulur
 function pick() {
@@ -263,10 +287,11 @@ function makeQ(id) {
 }
 // Kartlarda dokunsal geri bildirim (Ayarlar → Titreşim)
 function buzz(ok) { try { if (S.set.hap !== false && navigator.vibrate) navigator.vibrate(ok ? 15 : [35, 50, 35]); } catch (e) {} }
-function grade(id, ok) {
+function grade(id, ok, pas) {
   buzz(ok); ensureDay();
   const s = S.p[id], nm = nowMin();
-  if (cur && cur.dir) { const d = S.ds[cur.dir] = S.ds[cur.dir] || { r: 0, w: 0 }; d[ok ? "r" : "w"]++; }
+  // A4: "Bilmiyorum" (pas) yanlış sayılmaz: başarı oranına girmez, günlükte ayrı (p) tutulur; kelime yine tekrara alınır
+  if (cur && cur.dir && !pas) { const d = S.ds[cur.dir] = S.ds[cur.dir] || { r: 0, w: 0 }; d[ok ? "r" : "w"]++; }
   let up = false;
   if (ok) {
     up = s[0] < 3 || !studiedToday(s);
@@ -280,7 +305,7 @@ function grade(id, ok) {
     retry = retry.filter(r => r.id !== +id).concat({ id: +id, at: cardNo + RETRY_GAP + 1 });
   }
   s[4] = nm;
-  S.day.r++; markStudy(); logDay("r", 1); if (ok) logDay("ok", 1);
+  S.day.r++; markStudy(); if (pas) logDay("p", 1); else { logDay("r", 1); if (ok) logDay("ok", 1); }
   recent.push(+id); if (recent.length > 2) recent.shift();
   S.log[dayStr()].k = counts().known;
   save();
@@ -307,7 +332,7 @@ function study() {
   if (viewing !== null) return review();
   if (!cur) cur = pick();
   const fresh = !S.welcomed && !Object.keys(S.p).length;
-  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (hist.length ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
+  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
   if (cur.type === "intro") {
     const w = W[cur.id];
     h += `<section class="tile card">
@@ -339,7 +364,7 @@ function study() {
         ${w[5] ? `<div class="x">${extraLabel(w)}: <span class="ar" lang="ar">${w[5]}</span></div>` : ""}${cogLine(cur.id)}${rootLine(cur.id)}
       </div>
       <div class="row">${listenBtn(w[0])}<button class="btn primary adv" id="next"><span class="fill" id="fill"></span><span class="lbl">Devam</span></button></div>
-      <div class="links">${secs(ok) ? `<button class="linkbtn" id="pause">${cur.paused ? "Otomatik geçiş durdu" : "Duraklat"}</button>` : ""}<button class="linkbtn" id="flag">Bu çeviri hatalı, bir daha gösterme</button></div>`;
+      <div class="links">${secs(ok) ? `<button class="linkbtn" id="pause">${cur.paused ? "Otomatik geçiş durdu" : "Duraklat"}</button>` : ""}<button class="linkbtn" id="flag">Listemden gizle</button><button class="linkbtn" id="fixSug">Düzeltme öner</button></div>`;
     }
   } else {
     const hasNew = nextNewId() !== null && !newGate(), left = leftToday();
@@ -360,7 +385,7 @@ function study() {
   const gd = $("#goDaily"); if (gd) gd.onclick = () => { drill = false; planGo(); };
   if (!fresh && !S.tour && !tourOn) { tourOn = true; setTimeout(startTour, 350); }
   // events
-  const bk = $("#back"); if (bk) bk.onclick = () => { if (cur && cur.picked !== null && cur.picked !== undefined) cur.paused = true; viewing = hist.length - 1; render(); };
+  const bk = $("#back"); if (bk) bk.onclick = () => { if (cur && cur.picked !== null && cur.picked !== undefined) { cur.paused = true; clearTimeout(advTimer); } viewing = prevIdx(); render(); };
   if (cur.type === "intro") {
     const w = W[cur.id];
     $("#start").onclick = () => { pushHist({ type: "intro", id: cur.id }); S.welcomed = 1; ensureDay(); S.p[cur.id] = [1, nowMin() + 1, 0, 0, nowMin()]; retry.push({ id: cur.id, at: cardNo + RETRY_GAP + 1 }); S.day.n++; markStudy(); logDay("n", 1); recent.push(cur.id); if (recent.length > 2) recent.shift(); save(); cur = pick(); render(); };
@@ -374,7 +399,7 @@ function study() {
       if ((cur.dir === "listen" || (cur.dir === "ar" && S.set.auto)) && hasGesture && !cur.spoke) { cur.spoke = true; speak(W[cur.id][0]); }
       const answer = (picked, dunno) => {
         cur.picked = picked; cur.dunno = dunno; const ok = picked === cur.id; if (!dunno) fx(ok);
-        cur.up = grade(cur.id, ok);
+        cur.up = grade(cur.id, ok, !!dunno);
         pushHist({ type: "q", id: cur.id, dir: cur.dir, picked: cur.picked });
         cur.advAt = secs(ok) ? Date.now() + secs(ok) * 1000 : 0;
         if (S.set.auto && (cur.dir === "tr" || !ok)) speak(W[cur.id][0]);
@@ -393,7 +418,8 @@ function study() {
         requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = "width " + left + "ms linear"; f.style.width = "100%"; }));
         advTimer = setTimeout(() => { if (view === "calis" && viewing === null) go(); }, left);
       }
-      $("#flag").onclick = () => { S.flag[cur.id] = 1; save(); toast("Bildirildi. İstersen Ayarlar’dan doğru anlamını yazıp geri alabilirsin."); cur = pick(); render(); };
+      $("#flag").onclick = () => { clearTimeout(advTimer); hideWord(cur.id, () => { cur = pick(); render(); }); };
+      $("#fixSug").onclick = () => { clearTimeout(advTimer); cur.paused = true; suggestFix(cur.id); };
     }
   } else {
     const m = $("#more5"); if (m) m.onclick = () => { ensureDay(); S.day.bonus += 5; save(); cur = pick(); render(); };
@@ -406,6 +432,7 @@ function review() {
   let v, good = true;
   if (e.type === "intro") v = e.known ? "Yeni kelimeydi, “zaten biliyorum” dedin." : "Yeni kelime olarak tanıtılmıştı.";
   else if (e.picked === e.id) v = "Doğru bilmiştin.";
+  else if (e.picked === -1 || !W[e.picked]) { good = false; v = "“Bilmiyorum” demiştin."; }
   else { good = false; v = "Yanlış yapmıştın. Seçtiğin: " + (e.dir !== "tr" ? esc(W[e.picked][2]) : `<span class="ar" lang="ar" style="font-size:1.3rem">${W[e.picked][0]}</span>`); }
   app.innerHTML = header() + `<section class="tile card">
     <span class="badge">Önceki kart · ${hist.length - viewing}. geri</span><span class="badge r">${POS[w[4]] || ""}</span>
@@ -445,7 +472,7 @@ function lists() {
     return `<details data-i="${i}"${editing === i ? " open" : ""}><summary><div><div class="m">${esc(w[2])}</div><div class="t">${esc(w[1])}${lvl(s[0])}</div></div><span class="ar" lang="ar">${vz(w[0], i)}</span></summary>
       <div class="det">${cogLine(i)}${rootLine(i)}${COG[i] || ROOT[i] ? "<br>" : ""}İng. ${esc(w[3])}${w[5] ? ` · ${extraLabel(w)}: <span class="ar" lang="ar" style="font-size:1.2rem">${w[5]}</span>` : ""}<br>
       ${POS[w[4]] || ""} · doğru ${s[2]}, yanlış ${s[3]} · sonraki tekrar ${when(s[1])}
-      <div class="acts">${listenBtn(w[0])}<button data-act="reset">Baştan öğren</button>${s[0] < 8 ? `<button data-act="know">Bir yıldız artır</button>` : ""}${CJ[i] ? `<button data-act="conj">Çekim tablosu</button>` : ""}<button data-act="edit">Anlamı düzelt</button><button data-act="flag">Çeviri hatalı</button></div>${editing === i ? `<div class="editbox"><input id="cmIn" value="${esc(w[2])}" aria-label="Türkçe anlam"><button class="btn primary sm" data-act="save">Kaydet</button>${S.cm[i] ? `<button class="btn sm" data-act="orig">Orijinal anlam</button>` : ""}</div>` : ""}${S.cm[i] ? `<div class="mut" style="margin-top:6px">Senin düzelttiğin anlam. Orijinali: ${esc(ORIG[i])}</div>` : ""}</div></details>`;
+      <div class="acts">${listenBtn(w[0])}<button data-act="reset">Baştan öğren</button>${s[0] < 8 ? `<button data-act="know">Bir yıldız artır</button>` : ""}${CJ[i] ? `<button data-act="conj">Çekim tablosu</button>` : ""}<button data-act="edit">Anlamı düzelt</button><button data-act="flag">Listemden gizle</button><button data-act="fix">Düzeltme öner</button></div>${editing === i ? `<div class="editbox"><input id="cmIn" value="${esc(w[2])}" aria-label="Türkçe anlam"><button class="btn primary sm" data-act="save">Kaydet</button>${S.cm[i] ? `<button class="btn sm" data-act="orig">Orijinal anlam</button>` : ""}</div>` : ""}${S.cm[i] ? `<div class="mut" style="margin-top:6px">Senin düzelttiğin anlam. Orijinali: ${esc(ORIG[i])}</div>` : ""}</div></details>`;
   }).join("") : `<div class="empty">${q ? "Aramana uyan kelime yok." : empty}</div>`}</div>
   ${ids.length > listShown ? `<button class="btn more" id="more">Daha fazla göster (${fmt(ids.length - listShown)} kelime kaldı)</button>` : ""}`;
   app.querySelectorAll(".seg button").forEach(b => b.onclick = () => { listTab = b.dataset.t; listShown = 60; listQ = ""; lists(); });
@@ -460,7 +487,8 @@ function lists() {
     if (b.dataset.act === "edit") { editing = editing === i ? null : i; lists(); const ci = $("#cmIn"); if (ci) { ci.focus(); ci.select(); } return; }
     if (b.dataset.act === "save") { const v = ($("#cmIn").value || "").trim(); if (!v) { toast("Anlam boş olamaz."); return; } S.cm[i] = v; W[i][2] = v; delete S.flag[i]; editing = null; toast("Anlam güncellendi; artık her yerde bu anlam kullanılacak."); }
     if (b.dataset.act === "orig") { delete S.cm[i]; W[i][2] = ORIG[i]; editing = null; toast("Orijinal anlama dönüldü."); }
-    if (b.dataset.act === "flag") { S.flag[i] = 1; editing = null; toast("Bildirildi. Bu kelime artık sorulmayacak; Ayarlar’dan geri alabilirsin."); }
+    if (b.dataset.act === "fix") { suggestFix(i); return; }
+    if (b.dataset.act === "flag") { editing = null; if (cur && cur.id === i) cur = null; hideWord(i, lists); return; }
     save(); if (cur && cur.id === i) cur = null; lists();
   });
 }
@@ -642,7 +670,7 @@ const CONTACT = "{{CONTACT_EMAIL}}";
 // Kullanıcıdan e-posta ya da kişisel bilgi istenmez; yalnızca yazdığı metin, kategori, uygulama sürümü ve dil gönderilir.
 const FB = { url: "{{FB_URL}}", text: "{{FB_TEXT}}", kind: "{{FB_KIND}}", meta: "{{FB_META}}" };
 const FB_OK = /^https:\/\/docs\.google\.com\/forms\//.test(FB.url) && !IN_CLAUDE;
-let fbKind = "Öneri", fbSent = false;
+let fbKind = "Öneri", fbSent = false, fbDraft = "";
 function feedbackCard() {
   if (!FB_OK && !/@/.test(CONTACT)) return "";
   const meta = "{{APP_NAME}} {{VERSION}} · " + (IN_CLAUDE ? "claude.ai" : "uygulama") + " · " + navigator.language;
@@ -651,9 +679,9 @@ function feedbackCard() {
     return `<div class="set"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var?</p><a class="btn" href="${href}">💬 Bize ulaşın</a></div>`;
   }
   return `<details class="set fbk anim" id="fbD"><summary><div class="fbs"><h3>Soru ve önerileriniz</h3><p>Hatalı bir çeviri, eksik bir konu ya da yeni bir fikir mi var?</p><span class="btn">💬 Bize ulaşın</span></div></summary>
-    ${fbSent ? `<p class="okt"><b>Teşekkürler!</b> Mesajın geliştiriciye ulaştı. Her mesaj okunur; düzeltmeler sonraki sürümlerde gelir.</p><button class="btn sm" id="fbMore">Yeni mesaj yaz</button>`
+    ${fbSent ? `<p class="okt"><b>Gönderildi.</b> Google Formlar, mesajın ulaştığını uygulamaya doğrulatmıyor; bu yüzden “ulaştı” diyemiyoruz. Bir sorun olursa kaybolmasın diye metnin aşağıda duruyor; istersen kopyalayıp yeniden gönderebilirsin.</p><textarea id="fbCopy" rows="3" readonly aria-label="Gönderilen mesaj">${esc(fbDraft)}</textarea><button class="btn sm" id="fbMore">Yeni mesaj yaz</button>`
     : `    <div class="pills small">${["Öneri", "Hata", "Soru", "Çeviri hatası"].map(k => `<button data-fbk="${k}" aria-pressed="${fbKind === k}">${k}</button>`).join("")}</div>
-    <textarea id="fbT" rows="5" maxlength="1500" placeholder="Mesajını buraya yaz…" aria-label="Mesaj"></textarea>
+    <textarea id="fbT" rows="5" maxlength="1500" placeholder="Mesajını buraya yaz…" aria-label="Mesaj">${esc(fbPrefill)}</textarea>
     <div class="fbrow"><small class="mut" id="fbN">0/1500</small><button class="btn primary" id="fbSend" disabled>Gönder</button></div>
     <p class="note mut">Adını, telefonunu, adresini ya da e-postanı yazma; mesajın isimsiz gönderilir. Bu yüzden cevap veremiyoruz. Mesajla birlikte yalnızca uygulama sürümü ve dil ayarı gider.</p>`}</details>`;
 }
@@ -664,10 +692,14 @@ function bindFeedback() {
   if (send) send.onclick = async () => {
     const body = new URLSearchParams(); body.set(FB.text, t.value.trim()); if (FB.kind) body.set(FB.kind, fbKind); if (FB.meta) body.set(FB.meta, "{{APP_NAME}} {{VERSION}} · " + navigator.language);
     send.disabled = true; send.textContent = "Gönderiliyor…";
-    try { await fetch(FB.url, { method: "POST", mode: "no-cors", body }); fbSent = true; settings(); const d = $("#fbD"); if (d) d.open = true; toast("Mesajın gönderildi. Teşekkürler!"); }
-    catch (e) { send.disabled = false; send.textContent = "Gönder"; toast("Gönderilemedi. İnternet bağlantını kontrol edip tekrar dene."); }
+    // A2: no-cors gönderimin sonucu okunamaz (opak yanıt); başarı kanıtlanamaz. Ağ hatası kesin başarısızlıktır, metin kutuda kalır.
+    try {
+      if (navigator.onLine === false) throw new Error("çevrimdışı");
+      await fetch(FB.url, { method: "POST", mode: "no-cors", body });
+      fbDraft = t.value.trim(); fbPrefill = ""; fbSent = true; settings(); const d = $("#fbD"); if (d) d.open = true; toast("Gönderildi (ulaştığı doğrulanamıyor). Teşekkürler!");
+    } catch (e) { send.disabled = false; send.textContent = "Gönder"; toast("Gönderilemedi. Metnin duruyor; internet bağlantını kontrol edip tekrar dene."); }
   };
-  const m = $("#fbMore"); if (m) m.onclick = () => { fbSent = false; settings(); const d = $("#fbD"); if (d) d.open = true; };
+  const m = $("#fbMore"); if (m) m.onclick = () => { fbSent = false; fbDraft = ""; settings(); const d = $("#fbD"); if (d) d.open = true; };
 }
 
 let fedit = null;
@@ -678,7 +710,7 @@ function settings() {
   app.innerHTML = `<h2>Ayarlar</h2><p class="sub">${esc(syncLabel)}.</p>
   <div class="set"><h3>Günde kaç yeni kelime?</h3><p>Yeni kelimeler tekrarların arasına serpiştirilir. Bitirince “5 yeni kelime daha” diyebilirsin.</p>
     <div class="pills">${[5, 10, 15, 20, 30].map(n => pill("daily", n, n)).join("")}</div></div>
-  <div class="set"><h3>Günlük XP hedefi</h3><p>Her doğru cevap 10, yanlış cevap 2, yeni kelime 5, geçilen ders 50 XP kazandırır.</p>
+  <div class="set"><h3>Günlük çalışma puanı hedefi</h3><p>Çalışma puanı ne kadar çalıştığını gösterir: her doğru cevap 10, yanlış cevap 2, yeni kelime 5, geçilen ders 50 puan. “Bilmiyorum” (pas) puan getirmez ama yanlış da sayılmaz.</p>
     <div class="pills">${pill("goal", 50, "50 · rahat")}${pill("goal", 100, "100 · normal")}${pill("goal", 200, "200 · yoğun")}</div></div>
   ${remCard()}
   <div class="set"><h3>Soru yönü</h3><p>Karışıkta yeni kelimeler önce Arapçadan sorulur, oturdukça iki yönden de gelir.</p>
@@ -714,7 +746,7 @@ function settings() {
   ${feedbackCard()}
   <details class="set about"><summary><h3 style="display:inline">Hakkında, kaynaklar ve lisanslar</h3></summary>
   <div class="pool"><h4>Kelime havuzu</h4><p>${fmt(N)} kelime, sık kullanılandan seyreğe sıralı. Bütün kelimelerin Türkçesi elle yazıldı ya da tek tek kontrol edildi. Günlük dilde nadir geçenler “(seyrek kullanılır)” diye işaretli. Yine de hatalı gördüğün bir kelimeyi bildirebilir ya da Kelimelerim’de anlamını kendin düzeltebilirsin.</p>
-    ${nflag ? `<p style="margin:10px 0 6px;color:var(--ink)">Bildirdiğin kelimeler (${nflag})</p><div class="flist">${Object.keys(S.flag).slice(0, 100).map(k => `<div class="frow"><span class="ar" lang="ar">${W[k][0]}</span><span class="ft">${esc(W[k][2])}</span>${fedit === +k ? `<input id="fIn" value="${esc(W[k][2])}" aria-label="Doğru anlam"><button class="btn primary sm" data-fs="${k}">Kaydet</button>` : `<button class="btn sm" data-fe="${k}">Düzelt</button><button class="btn sm" data-fu="${k}">Geri al</button>`}</div>`).join("")}</div>
+    ${nflag ? `<p style="margin:10px 0 6px;color:var(--ink)">Gizlediğin kelimeler (${nflag})</p><div class="flist">${Object.keys(S.flag).slice(0, 100).map(k => `<div class="frow"><span class="ar" lang="ar">${W[k][0]}</span><span class="ft">${esc(W[k][2])}</span>${fedit === +k ? `<input id="fIn" value="${esc(W[k][2])}" aria-label="Doğru anlam"><button class="btn primary sm" data-fs="${k}">Kaydet</button>` : `<button class="btn sm" data-fe="${k}">Düzelt</button><button class="btn sm" data-fu="${k}">Geri al</button>`}</div>`).join("")}</div>
     <button class="btn" id="unflag" style="margin-top:8px">Hepsini geri al</button>` : ""}</div>
     <p><b>{{APP_NAME}}</b> Arapça kelime, dil bilgisi ve okuma çalışmaları için hazırlandı. Verilerin tamamı bu cihazda saklanır${IN_CLAUDE ? " (ve Claude hesabında eşitlenir)" : ""}; hiçbir kişisel veri toplanmaz.</p>
     <p>Geliştirici: {{DEV_NAME}}. Kaynak kodu (GPL-3.0-or-later): <a href="https://github.com/{{GITHUB_USER}}/{{REPO}}" target="_blank" rel="noopener">github.com/{{GITHUB_USER}}/{{REPO}}</a></p>
@@ -726,7 +758,7 @@ function settings() {
     <p>Ayet mealleri: QuranEnc.com, Rowwad Tercüme Merkezi Türkçe meali (turkish_rwwad v1.0.4). Hadis çevirileri: HadeethEnc.com, Tercüme Edilmiş Nebevî Hadisler Ansiklopedisi. Bu metinler kaynaklarının koşullarıyla, değiştirilmeden kullanılır; GPL kapsamında değildir.</p>
     <p>Ayetlerde hâfız okuyuşu (isteğe bağlı paket): Aaqib Azeez, murattal kayıtları; Wikimedia Commons (yükleyen: Atcovi). Kayıtlar ayetlere bölündü ve sıkıştırıldı, okuyuş değiştirilmedi. Lisans: CC0 1.0; Kadir, Felak ve Nâs sureleri CC BY-SA 4.0 (<a href="https://commons.wikimedia.org/wiki/File:Chapter_97,_Al-Qadr_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Kadir</a>, <a href="https://commons.wikimedia.org/wiki/File:Chapter_113,_Al-Falaq_(Murattal)_v2_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Felak</a>, <a href="https://commons.wikimedia.org/wiki/File:Chapter_114,_Al-Nas_(Murattal)_v2_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Nâs</a>; bu dosyalar aynı lisansla paylaşılır).</p>
     <p>Yazı tipleri: Amiri ve Rubik; lisans: SIL Open Font License.</p></details>
-  <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, XP, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
+  <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, çalışma puanı, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
     const k = b.dataset.k; let v = b.dataset.v;
     S.set[k] = ["daily", "okSec", "badSec", "vrate", "goal"].includes(k) ? +v : (k === "auto" || k === "lmix" || k === "fx" || k === "hap" || k === "seq" || k === "remStreak") ? v === "true" : v;
@@ -743,7 +775,7 @@ function settings() {
   bindFeedback();
   $("#setTest").onclick = () => { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); window.scrollTo(0, 0); };
   $("#reset").onclick = () => {
-    if (!confirm("Bütün ilerlemen (kelimeler, dersler, XP, rozetler, takvim) silinecek. Ayarların ve düzelttiğin anlamlar kalır. Bu geri alınamaz. Emin misin?")) return;
+    if (!confirm("Bütün ilerlemen (kelimeler, dersler, çalışma puanı, rozetler, takvim) silinecek. Ayarların ve düzelttiğin anlamlar kalır. Bu geri alınamaz. Emin misin?")) return;
     const keep = { set: S.set, cm: S.cm, flag: S.flag, tour: S.tour };
     S = normalize(Object.assign(DEF(), keep, { welcomed: 1 })); cur = null; recent = []; hist.length = 0; save(); applyTheme();
     if (confirm("İlerlemen sıfırlandı. Şimdi seviye tespit sınavına girmek ister misin? (İstemezsen en baştan başlarsın.)")) { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); }
@@ -769,7 +801,7 @@ function settings() {
   $("#bkLoad").onclick = () => $("#bkFile").click();
   $("#bkFile").onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => restore(String(r.result)); r.readAsText(f); };
   $("#bkApply").onclick = () => restore($("#bkText").value || "");
-  const uf = $("#unflag"); if (uf) uf.onclick = () => { S.flag = {}; save(); toast("Bildirdiğin kelimeler geri alındı."); settings(); };
+  const uf = $("#unflag"); if (uf) uf.onclick = () => { S.flag = {}; save(); toast("Gizlediğin kelimeler geri alındı."); settings(); };
   app.querySelectorAll("[data-fu]").forEach(b => b.onclick = () => { delete S.flag[b.dataset.fu]; save(); settings(); });
   app.querySelectorAll("[data-fe]").forEach(b => b.onclick = () => { fedit = +b.dataset.fe; settings(); const f = $("#fIn"); if (f) { f.focus(); f.select(); } });
   app.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => { const k = +b.dataset.fs, v = ($("#fIn").value || "").trim(); if (!v) return; S.cm[k] = v; W[k][2] = v; delete S.flag[k]; fedit = null; save(); toast("Anlam düzeltildi, kelime yeniden sorulacak."); settings(); });
@@ -1239,7 +1271,7 @@ function logDay(f, n) {
   const d = dayStr(); S.log = S.log || {}; const e = S.log[d] = S.log[d] || {};
   e[f] = (e[f] || 0) + n;
   const xp = (XPW[f] || 0) * n;
-  if (xp) { e.xp = (e.xp || 0) + xp; S.xp = (S.xp || 0) + xp; const g = +S.set.goal || 100; if (!e.gh && e.xp >= g) { e.gh = 1; setTimeout(() => toast("🎯 Günlük hedefe ulaştın: " + g + " XP!"), 300); } }
+  if (xp) { e.xp = (e.xp || 0) + xp; S.xp = (S.xp || 0) + xp; const g = +S.set.goal || 100; if (!e.gh && e.xp >= g) { e.gh = 1; setTimeout(() => toast("🎯 Günlük hedefe ulaştın: " + g + " çalışma puanı!"), 300); } }
   const ks = Object.keys(S.log).sort(); while (ks.length > 400) delete S.log[ks.shift()];
 }
 function statsBlock() {
@@ -1624,7 +1656,7 @@ function lessonList() {
   ${!gate && S.set.seq !== false && LESSONS.some(L => !lesUnlocked(L)) ? `<p class="note mut">🔒 Dersler önerilen sırayla açılır. Bir konuyu biliyorsan kilitli derse dokunup açabilirsin; hepsini açmak için Ayarlar → Dil bilgisi derslerinin kilidi.</p>` : ""}
   ${gate ? `<div class="gate"><b>🔁 Önce pekiştir</b><p>${esc(gate.why)}. Yeni dersler pekiştirmeden sonra açılır; bir konuyu zaten biliyorsan kilitli derse dokunup açabilirsin.</p>${gate.L ? `<button class="btn primary sm" data-gl="${LESSONS.indexOf(gate.L)}">Tekrar et: ${esc(gate.L.t)}</button>` : ""}</div>` : ""}
   <div class="list">${LESSONS.map((L, k) => { const ok = lessonReady(L), b = lesStarted(L), lock = !lesUnlocked(L);
-    return `<button class="vrow${ok && !lock ? "" : " dim"}" data-l="${k}"${lock ? ' data-lock="1"' : ""}><div><div class="m">${k + 1}. ${esc(L.t)} <span class="lvtag">${L.lv || ""}</span>${lock ? " 🔒" : ok && !b ? ' <span class="pill ok">Hazır</span>' : ""}${skBadge("les:" + L.id)}</div><div class="t">${b ? (() => { const x = itStats("les:" + L.id + ":"); return `${x.n} öğe · ${x.due ? x.due + " tekrar zamanı" : "sonraki tekrar " + when(x.dueAt)}`; })() : lock ? "Kilitli · dokununca açabilirsin" : ok ? "Alıştırma için kelimelerin yeterli" : "Alıştırma için daha fazla kelime öğren"}</div></div><span class="ar" lang="ar">${L.ar}</span></button>`; }).join("")}</div>`;
+    return `<button class="vrow${ok && !lock ? "" : " dim"}" data-l="${k}"${lock ? ' data-lock="1"' : ""}><div><div class="m">${k + 1}. ${esc(L.t)} <span class="lvtag">${L.lv || ""}</span>${lock ? " 🔒" : ok && !b ? ' <span class="pill ok">Hazır</span>' : ""}${skBadge("les:" + L.id)}</div><div class="t">${b ? (() => { const x = itStats("les:" + L.id + ":"); return `${x.n} öğe · ${x.due ? x.due + " tekrar zamanı" : "sonraki tekrar " + when(x.dueAt)}`; })() : lock ? "Kilitli · dokununca açabilirsin" : ok ? "Alıştırma için kelimelerin yeterli" : `Alıştırma, Çalış’ta öğrendiğin kelimelerle kurulur; bu ders için henüz yetmiyor (öğrendiğin: ${fmt(gramIds().length)} kelime)`}</div></div><span class="ar" lang="ar">${L.ar}</span></button>`; }).join("")}</div>`;
   $("#backHub").onclick = () => { pv = { mode: "hub" }; practice(); };
   const g = app.querySelector("[data-gl]"); if (g) g.onclick = () => { pv = { mode: "lesson", k: +g.dataset.gl }; practice(); window.scrollTo(0, 0); };
   app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { if (b.dataset.lock && !lesUnlockAsk(LESSONS[+b.dataset.l])) return; pv = { mode: "lesson", k: +b.dataset.l }; practice(); window.scrollTo(0, 0); });
@@ -1792,7 +1824,7 @@ function calSummary() {
 }
 function rwSummary() {
   const e = badgeCount(), nb = BADGES.find(b => !(S.bd || {})[b[0]]), nt = THEMES.find(x => x[2] > e);
-  return `<b>🏅 Rozetler <span class="hl">${e}/${BADGES.length}</span> · ⭐ ${fmt(S.xp || 0)} XP</b><small>${nb ? "Sıradaki: " + esc(nb[1]) : "Hepsini kazandın"}${nt ? ` · 🎨 ${nt[2] - e} rozet sonra “${nt[1]}”` : ""}</small>`;
+  return `<b>🏅 Rozetler <span class="hl">${e}/${BADGES.length}</span> · ⭐ ${fmt(S.xp || 0)} çalışma puanı</b><small>${nb ? "Sıradaki: " + esc(nb[1]) : "Hepsini kazandın"}${nt ? ` · 🎨 ${nt[2] - e} rozet sonra “${nt[1]}”` : ""}</small>`;
 }
 function lvSummary(n, k) {
   const nx = LV[k + 1], p = nx ? Math.round(100 * (n - LV[k][1]) / (nx[1] - LV[k][1])) : 100;
@@ -1822,13 +1854,13 @@ function calBlock() {
     const k = dayStr(new Date(y, m, d)), e = L[k] || {}, x = e.xp || 0, done = (e.r || 0) + (e.x || 0);
     if (done || x) act++; xp += x; nw += e.n || 0; if (x >= goal) hit++;
     const lv = !done && !x ? 0 : x >= goal ? 3 : x >= goal / 2 ? 2 : 1;
-    cells += `<i class="cd l${lv}${k === today ? " today" : ""}${k > today ? " fut" : ""}" title="${d} ${MONTHS[m]}: ${x} XP, ${done} cevap">${d}</i>`;
+    cells += `<i class="cd l${lv}${k === today ? " today" : ""}${k > today ? " fut" : ""}" title="${d} ${MONTHS[m]}: ${x} puan, ${done} cevap">${d}</i>`;
   }
   const first = Object.keys(L).sort()[0], minKey = first ? first.slice(0, 7) : today.slice(0, 7);
   const thisKey = `${y}-${String(m + 1).padStart(2, "0")}`, canPrev = thisKey > minKey, canNext = thisKey < today.slice(0, 7);
   return `<div class="statsbox cal"><div class="sh"><b>Çalışma takvimi</b><span class="calnav"><button class="linkbtn" data-cal="-1" ${canPrev ? "" : "disabled"} aria-label="Önceki ay">‹</button>${MONTHS[m]} ${y}<button class="linkbtn" data-cal="1" ${canNext ? "" : "disabled"} aria-label="Sonraki ay">›</button></span></div>
     <div class="calgrid">${["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map(t => `<b>${t}</b>`).join("")}${cells}</div>
-    <div class="sf"><span><b>${act}</b> gün çalıştın</span><span><b>${hit}</b> gün hedef</span><span><b>${fmt(xp)}</b> XP</span><span><b>${fmt(nw)}</b> yeni</span></div>
+    <div class="sf"><span><b>${act}</b> gün çalıştın</span><span><b>${hit}</b> gün hedef</span><span><b>${fmt(xp)}</b> puan</span><span><b>${fmt(nw)}</b> yeni</span></div>
     <p class="note mut"><span class="key l1"><i></i>çalıştın</span> <span class="key l2"><i></i>hedefin yarısı</span> <span class="key l3"><i></i>günlük hedef</span></p></div>`;
 }
 document.addEventListener("click", e => {
@@ -2185,11 +2217,13 @@ function suggest(practiceOnly) {
 }
 // Bugünün planı (Çalış sekmesinde hep açık): maddeye dokununca o işe başlanır; "Hızlı başla" sıradaki eksik maddeyi açar
 // Bugünün planı: tek satır (durum + Hızlı başla); dokununca aynı yerde ayrıntısı açılır
+// A4: bugünkü çalışmanın dökümü (ör. "4 yeni · 12 tekrar · 1 pas")
+function dayBreak() { const e = (S.log || {})[dayStr()] || {}, p = [[e.n, "yeni"], [e.r, "tekrar"], [e.p, "pas"]].filter(([x]) => x).map(([x, t]) => fmt(x) + " " + t); return p.length ? " · " + p.join(" · ") : ""; }
 let planOpen = false, drill = false; // drill: antrenman başladı, plan ve "yeni açıldı" gizlenir
 function planCard() {
   const P = planItems(), done = P.day.filter(x => x.ok).length, all = done === P.day.length;
   const g = +S.set.goal || 100, t = todayXP();
-  return `<details class="plan" id="planD"${planOpen ? " open" : ""}><summary><span class="pt"><b>Bugünün planı · ${done}/${P.day.length}</b><small>⭐ ${fmt(t)}/${fmt(g)} XP</small></span><button class="btn primary sm" id="quick">${all ? "Biraz daha" : "▶ Hızlı başla"}</button></summary>
+  return `<details class="plan" id="planD"${planOpen ? " open" : ""}><summary><span class="pt"><b>Bugünün planı · ${done}/${P.day.length}</b><small>⭐ ${fmt(t)}/${fmt(g)} çalışma puanı${dayBreak()}</small></span><button class="btn primary sm" id="quick">${all ? "Biraz daha" : "▶ Hızlı başla"}</button></summary>
     <div class="meter"><i style="width:${Math.min(100, 100 * t / g)}%"></i></div>
     <ul>${P.day.map((x, k) => `<li><button class="pli${x.ok ? " ok" : ""}" data-pi="${k}"><span>${x.ok ? "✓" : "○"}</span>${esc(x.t)}${x.ok ? "" : "<i>›</i>"}</button></li>`).join("")}</ul>
     <div class="row"><button class="btn" id="suggest">Ne çalışayım?</button></div></details>`;
@@ -2356,7 +2390,7 @@ const goalDays = () => { const g = +S.set.goal || 100; return Object.values(S.lo
 const star4 = () => { let n = 0; for (const k in S.p) if (!OFF(k) && S.p[k][0] >= 8) n++; return n; };
 const passed = () => LESSONS.filter(L => (S.gr[L.id] || 0) >= 6).length;
 const rOf = o => (o && o.r) || 0;
-const BADGE_CATS = [["kelime", "Kelime"], ["yildiz", "Yıldız"], ["seri", "Düzen"], ["xp", "XP"], ["ders", "Dil bilgisi"], ["metin", "Ayet ve hadis"], ["pratik", "Pratik"], ["diger", "Diğer"]];
+const BADGE_CATS = [["kelime", "Kelime"], ["yildiz", "Yıldız"], ["seri", "Düzen"], ["xp", "Çalışma puanı"], ["ders", "Dil bilgisi"], ["metin", "Ayet ve hadis"], ["pratik", "Pratik"], ["diger", "Diğer"]];
 const BADGES = [["ilk", "İlk adım", "İlk kelimene başla", () => Object.keys(S.p).length >= 1, "kelime"]];
 const tier = (cat, idf, title, desc, val, list, ids = {}) => { for (const n of list) BADGES.push([ids[n] || idf + n, title(n), desc(n), () => val() >= n, cat]); };
 tier("kelime", "k", n => nF(n) + " kelime", n => nF(n) + " kelime öğren", () => learnedIds().length, [10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000]);
@@ -2364,8 +2398,8 @@ tier("kelime", "k", n => nF(n) + " kelime", n => nF(n) + " kelime öğren", () =
 tier("yildiz", "y", n => nF(n) + " × ★★★★", n => nF(n) + " kelimeyi dört yıldıza çıkar", star4, [10, 50, 100, 250, 500, 1000, 2500]);
 tier("seri", "s", n => n + " gün seri", n => n + " gün üst üste çalış", () => streakNow(), [3, 7, 14, 21, 30, 60, 90, 180, 365]);
 tier("seri", "gun", n => n + " çalışma günü", n => "Toplam " + n + " gün çalış", studyDays, [5, 10, 25, 50, 100, 200, 365]);
-tier("seri", "hedef", n => n === 1 ? "İlk hedef" : n + " hedef günü", n => n === 1 ? "Günlük XP hedefini ilk kez tuttur" : n + " gün günlük XP hedefini tuttur", goalDays, [1, 7, 30, 100]);
-tier("xp", "xp", n => nF(n) + " XP", n => "Toplam " + nF(n) + " XP topla", () => S.xp || 0, [100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000], { 1000: "xp1k", 10000: "xp10k" });
+tier("seri", "hedef", n => n === 1 ? "İlk hedef" : n + " hedef günü", n => n === 1 ? "Günlük puan hedefini ilk kez tuttur" : n + " gün günlük puan hedefini tuttur", goalDays, [1, 7, 30, 100]);
+tier("xp", "xp", n => nF(n) + " puan", n => "Toplam " + nF(n) + " çalışma puanı topla", () => S.xp || 0, [100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000], { 1000: "xp1k", 10000: "xp10k" });
 tier("ders", "d", n => n === 1 ? "İlk ders" : n + " ders", n => n + " dil bilgisi dersini 6/8 ile geç", passed, [1, 3, 5, 10, 15, 20, 26], { 1: "d1" });
 ["A1", "A2", "B1", "B2", "C1", "C2"].forEach((l, i, A) => BADGES.push(["g" + l, "Dil bilgisi " + l, l + " seviyesine kadar bütün dersleri geç", () => A.indexOf(gramLevel()) >= i, "ders"]));
 tier("ders", "tam", n => n === 1 ? "Tam puan" : n + " tam puan", n => n + " dersin alıştırmasını 8/8 bitir", () => Object.values(S.gr).filter(v => v >= 8).length, [1, 5, 10]);
