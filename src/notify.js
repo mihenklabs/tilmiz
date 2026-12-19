@@ -199,6 +199,43 @@ function widgetData(now = Date.now()) {
   for (let d = 0; d < 7; d++) { const day = new Date(now + d * 864e5), w = ctx.pickWord(Math.floor(day.getTime() / 864e5)); if (w) words.push({ d: dayStr(day), ar: w.ar, tr: w.tr }); }
   return { type: "tilmiz-widget", v: 1, due, next: next.slice(0, 1500), streak: streakNow(), last: S.streak.last || "", words };
 }
+// Android yedeği (Play/TWA): kaydın sıkıştırılmış kopyası uygulamanın kendi deposunda (SharedPreferences) tutulur; paket adına
+// bağlıdır, web kökeninden bağımsızdır. Tarayıcı verisi silinse ya da site başka bir adrese taşınsa da kalır. Yerel uygulama
+// açılışta {"type":"backup","t":…,"data":…} gönderir; yerel kayıt boşsa Çalış ekranında geri yükleme önerilir.
+let natBk = null, natBkAt = 0, natBkBusy = false;
+const natPortOn = () => !!natPort;
+async function gzPack(str) {
+  if (typeof CompressionStream === "undefined") return "j:" + str;
+  const buf = new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return "gz:" + btoa(bin);
+}
+async function gzUnpack(s) {
+  if (s.startsWith("j:")) return s.slice(2);
+  if (!s.startsWith("gz:")) return s;
+  const bin = atob(s.slice(3)), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+const backupJSON = () => JSON.stringify({ app: "elifba-kelime", v: 1, date: dayStr(), data: S });
+const localEmpty = () => !Object.keys(S.p).length && !Object.keys(S.log || {}).length;
+function natBackup(force) {
+  if (!natPort || !natCaps.backup || natBkBusy || localEmpty()) return;
+  if (!force && Date.now() - natBkAt < 60000) return; // en çok dakikada bir
+  natBkAt = Date.now(); natBkBusy = true;
+  gzPack(backupJSON()).then(data => { try { natPort.postMessage(JSON.stringify({ type: "tilmiz-backup", data })); } catch (e) {} }, () => {}).finally(() => { natBkBusy = false; });
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") try { natBackup(true); } catch (e) {} });
+function natBackupMsg(d) {
+  if (!d || d.type !== "backup" || !d.data) return false;
+  gzUnpack(String(d.data)).then(txt => {
+    const o = JSON.parse(txt), data = o && o.data;
+    if (o.app !== "elifba-kelime" || !data || typeof data.p !== "object" || !Object.keys(data.p).length) return;
+    natBk = { t: +d.t || Date.now(), data, n: Object.keys(data.p).length };
+    if (localEmpty() && typeof render === "function") try { render(); } catch (e) {}
+  }).catch(() => {});
+  return true;
+}
+const natRestoreOn = () => !!natBk && localEmpty() && !S.nbSkip;
 // Android uygulaması (TWA): Chrome kanalı açınca sayfaya android-app:// kaynaklı, boş veri taşıyan bir
 // mesajla MessagePort verir; uygulamanın mesajları ("tilmiz-native-hello", gösterilen bildirimler) bu porttan gelir.
 window.addEventListener("message", e => {
@@ -206,7 +243,7 @@ window.addEventListener("message", e => {
   natPort = e.ports[0];
   natPort.onmessage = m => {
     if (m.data === "tilmiz-native-hello") { sendPlan(); if (view === "ayarlar") render(); return; }
-    try { const d = JSON.parse(m.data); if (d.type === "shown") remShown(d.tag, d.at); else natCapsMsg(d); } catch (x) {}
+    try { const d = JSON.parse(m.data); if (d.type === "shown") remShown(d.tag, d.at); else if (!natBackupMsg(d)) { natCapsMsg(d); if (d.type === "caps") natBackup(true); } } catch (x) {}
   };
   sendPlan();
   if (view === "ayarlar") render();

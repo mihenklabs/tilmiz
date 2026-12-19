@@ -63,3 +63,38 @@ test("A3: çeviri gizlenir ve geri alınabilir; Düzeltme öner geri bildirim fo
   assert.deepEqual(a.errors, []);
   a.close();
 });
+
+test("Kayıt güvenliği: okunamayan kayıt ayrı saklanır; kaydedilemeyince kalıcı uyarı ve Yeniden dene", () => {
+  const a = openApp({ beforeParse: w => w.localStorage.setItem("elifba-kelime-v1", "{bozuk") });
+  const keys = Object.keys(a.window.localStorage);
+  assert.ok(keys.some(k => k.startsWith("elifba-kelime-v1-okunamadi-")), "bozuk kayıt ayrı anahtara taşınmalı");
+  assert.equal(a.window.localStorage.getItem(keys.find(k => k.startsWith("elifba-kelime-v1-okunamadi-"))), "{bozuk");
+  // kota dolu: uyarı çıkar, yer açılınca Yeniden dene kaydeder ve uyarı kalkar
+  const ls = a.window.localStorage, orig = ls.setItem.bind(ls); let full = true;
+  a.window.Storage.prototype.setItem = function (k, v) { if (full) throw new Error("QuotaExceededError"); return orig(k, v); };
+  a.ev("S.welcomed = 1; save()");
+  assert.ok(a.$("#saveErr"), "uyarı yok");
+  full = false;
+  a.click("#saveRetry");
+  assert.equal(a.$("#saveErr"), null);
+  assert.equal(JSON.parse(ls.getItem("elifba-kelime-v1")).welcomed, 1);
+  a.close();
+});
+
+test("Android yedeği: kayıt uygulamaya gönderilir; tarayıcı verisi silinmişse açılışta geri yükleme önerilir", async () => {
+  const a = openApp({ state: due(), hash: "calis" });
+  a.ev(`window.__sent = []; natPort = { postMessage: m => window.__sent.push(m) }; natCaps = { type: "caps", backup: 1 }; natBackup(true)`);
+  await new Promise(r => setTimeout(r, 50));
+  const msg = JSON.parse(a.ev("window.__sent.find(m => /tilmiz-backup/.test(m))"));
+  assert.equal(msg.type, "tilmiz-backup");
+  a.close();
+  const b = openApp({ state: { v: 1 }, hash: "calis" });
+  b.ev(`natPort = { postMessage() {} }; natBackupMsg(${JSON.stringify({ type: "backup", t: 1766000000000, data: msg.data })})`);
+  await new Promise(r => setTimeout(r, 50));
+  assert.ok(b.$("#nbCard"), "geri yükleme önerisi yok");
+  b.click("#nbYes");
+  assert.equal(b.ev("Object.keys(S.p).length"), 40);
+  assert.equal(b.$("#nbCard"), null);
+  assert.deepEqual(b.errors, []);
+  b.close();
+});

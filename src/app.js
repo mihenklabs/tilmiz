@@ -65,7 +65,30 @@ const KEY = "elifba-kelime-v1";
 const DEF = () => ({ v: 1, t: 0, next: 0, p: {}, flag: {}, set: { seq: true, daily: 10, dir: "mix", auto: true, okSec: 2, badSec: 4, cjT: "mix", cjP: "basic", cjK: "form", hk: "on", lmix: true, triM: "mix", voice: "auto", vrate: 0.85, goal: 100, fx: true, rem: "auto", remT: "19:00", qS: "21:00", qE: "08:00", remStreak: true }, prio: [], cj: { r: 0, w: 0, s: {} }, sp: { r: 0, w: 0 }, log: {}, gr: {}, md: {}, ds: {}, tb: {}, place: null, cm: {}, welcomed: 0, day: { d: "", n: 0, r: 0, bonus: 0 }, streak: { last: "", c: 0 } });
 function normalize(o) { const d = DEF(); o = o && typeof o === "object" ? o : {}; return Object.assign(d, o, { set: Object.assign(d.set, o.set || {}), day: Object.assign(d.day, o.day || {}), streak: Object.assign(d.streak, o.streak || {}), p: o.p || {}, flag: o.flag || {}, prio: o.prio || [], cj: Object.assign({ r: 0, w: 0, s: {} }, o.cj || {}), sp: Object.assign({ r: 0, w: 0 }, o.sp || {}), log: o.log || {}, gr: o.gr || {}, md: o.md || {}, ds: o.ds || {}, tb: o.tb || {}, place: o.place || null, cm: o.cm || {} }); }
 let S = DEF();
-try { const raw = localStorage.getItem(KEY); if (raw) S = normalize(JSON.parse(raw)); } catch (e) {}
+let loadErr = "";
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) try { S = normalize(JSON.parse(raw)); } catch (e) {
+    // Okunamayan kayıt boş kayıtla ezilmez: ayrı bir anahtara taşınır, kullanıcıya söylenir (yedekten geri yüklenebilir)
+    try { localStorage.setItem(KEY + "-okunamadi-" + Date.now(), raw); } catch (x) {}
+    loadErr = "Önceki kayıt okunamadı; silinmedi, ayrı saklandı. Yedeğin varsa Ayarlar → Yedekten yükle.";
+  }
+} catch (e) {}
+// Ortak köken (mihenklabs.github.io) tarayıcı depolamasını Tilmiz uygulamaları paylaşır; tarayıcıdan kalıcı depolama istenir
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+// Kayıt boyutu (karakter): Ayarlar'da gösterilir; kökenin bütün localStorage'ı da ölçülür (K1, ~5 MB ortak kota)
+const saveSize = () => { try { return (localStorage.getItem(KEY) || "").length; } catch (e) { return 0; } };
+function originSize() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || "").length; } } catch (e) {} return n; }
+let saveFailed = false;
+function saveBanner(on) {
+  let b = document.getElementById("saveErr");
+  if (!on) { if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement("div"); b.id = "saveErr"; b.setAttribute("role", "alert");
+  b.innerHTML = `<span>⚠️ İlerleme kaydedilemedi (tarayıcı depolaması dolu ya da kapalı).</span><button class="btn" id="saveRetry">Yeniden dene</button>`;
+  document.body.appendChild(b);
+  b.querySelector("#saveRetry").onclick = () => { save(); if (!saveFailed) toast("Kaydedildi."); };
+}
 const ORIG = W.map(w => w[2]);
 function applyCM() { for (let i = 0; i < N; i++) W[i][2] = ORIG[i]; for (const k in S.cm) if (W[k]) W[k][2] = S.cm[k]; }
 applyCM();
@@ -75,7 +98,10 @@ let db = null, uid = null, pushTimer = null, pushing = false, pushAgain = false,
 function save() {
   try { if (typeof checkBadges === "function") checkBadges(); } catch (e) {}
   S.t = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  // K1: hata yutulmaz; bellekteki son durum her kayıtta yeniden denenir, başarılı olunca uyarı kalkar
+  try { localStorage.setItem(KEY, JSON.stringify(S)); if (saveFailed) { saveFailed = false; saveBanner(false); } }
+  catch (e) { saveFailed = true; try { saveBanner(true); } catch (x) {} }
+  try { if (typeof natBackup === "function") natBackup(); } catch (e) {} // Android uygulamasına yedek (kanal yoksa bir şey yapmaz)
   clearTimeout(pushTimer); pushTimer = setTimeout(push, 2000);
 }
 const CH = 2500, nChunks = () => Math.ceil(N / CH), lastPushed = {};
@@ -332,7 +358,7 @@ function study() {
   if (viewing !== null) return review();
   if (!cur) cur = pick();
   const fresh = !S.welcomed && !Object.keys(S.p).length;
-  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
+  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (natRestoreOn() ? `<section class="nudge" id="nbCard"><b>💾 Bu telefonda önceki ilerlemen bulundu</b><p>Tarayıcı verisi silinmiş görünüyor; uygulama ${esc(new Date(natBk.t).toLocaleDateString("tr-TR"))} tarihli bir yedek sakladı (${fmt(natBk.n)} kelime). Geri yüklensin mi?</p><div class="row"><button class="btn primary" id="nbYes">Geri yükle</button><button class="btn" id="nbNo">Hayır, baştan başla</button></div></section>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
   if (cur.type === "intro") {
     const w = W[cur.id];
     h += `<section class="tile card">
@@ -379,6 +405,8 @@ function study() {
   }
   app.innerHTML = h;
   bindPlan(); bindUnlock(); bindNudge(render);
+  const nbY = $("#nbYes"); if (nbY) nbY.onclick = () => { S = normalize(natBk.data); natBk = null; applyCM(); applyTheme(); save(); cur = null; recent = []; hist = []; toast("İlerlemen geri yüklendi: " + fmt(Object.keys(S.p).length) + " kelime."); render(); };
+  const nbN = $("#nbNo"); if (nbN) nbN.onclick = () => { natBk = null; S.nbSkip = 1; save(); render(); };
   const de = $("#drillEnd"); if (de) de.onclick = () => { drillStar = 0; cur = null; study(); };
   const me = $("#moreEnd"); if (me) me.onclick = () => { more = false; retry = []; cur = pick(); study(); };
   const gh = $("#goHome"); if (gh) gh.onclick = () => { drill = false; more = false; planOpen = true; study(); window.scrollTo(0, 0); };
@@ -739,7 +767,7 @@ function settings() {
     <div class="row"><button class="btn" id="setTest">Sınava gir</button></div></div>
   <div class="set" id="setSeq"><h3>Dil bilgisi derslerinin kilidi</h3><p>Açıkken dersler önerilen sırayla açılır: bir derse başlayınca sıradaki açılır, tekrarı gelen ders varsa önce o istenir. Kilitli bir derse dokunup tek tek de açabilirsin. Kapalıyken bütün dersler açıktır.</p>
     <div class="pills">${pill("seq", true, "Sırayla aç")}${pill("seq", false, "Hepsi açık")}</div></div>
-  <div class="set"><h3>Yedekle ve geri yükle</h3><p>İlerlemenin bir kopyasını al. Telefon değiştirdiğinde ya da uygulamayı yeniden yüklediğinde bu yedekle kaldığın yerden devam edersin.</p>
+  <div class="set"><h3>Yedekle ve geri yükle</h3><p>İlerlemenin bir kopyasını al. Telefon değiştirdiğinde ya da uygulamayı yeniden yüklediğinde bu yedekle kaldığın yerden devam edersin.${typeof natPortOn === "function" && natPortOn() ? " Play uygulaması ilerlemenin bir kopyasını ayrıca kendi içinde saklar; tarayıcı verisi silinirse açılışta geri yüklemeyi önerir." : ""}</p><p class="note mut">Kayıt boyutu: ${fmt(Math.ceil(saveSize() / 1024))} KB (bu sitedeki bütün Tilmiz uygulamaları: ${fmt(Math.ceil(originSize() / 1024))} KB).</p>
     <div class="row"><button class="btn" id="bkSave">${IN_CLAUDE ? "Yedeği kopyala" : "Yedek dosyası indir"}</button><button class="btn" id="bkLoad">Yedekten yükle</button></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
     <details class="bkp"><summary>Metin olarak yapıştırıp yükle</summary><textarea id="bkText" rows="3" placeholder="Yedek metnini buraya yapıştır" aria-label="Yedek metni"></textarea><div class="row"><button class="btn sm" id="bkApply">Yapıştırılanı yükle</button></div></details></div>
@@ -2605,6 +2633,7 @@ applyTheme();
 route(true);
 // Site sürümünde geç yüklenen veri geldiğinde: yalnızca etkilenen sakin ekranları yenile
 window.__elifbaLate = (k, v) => { if (k === "sentences") { SENT = v; return; } if (k === "conj") { CJ = v; if ((pvTab[view] && !gq && ["hub", "verbs", "lessons"].includes(pv.mode))) render(); } };
+if (loadErr) setTimeout(() => toast(loadErr), 600);
 try { performance.mark("elifba-ready"); } catch (e) {}
 initSync();
 initBilling();
