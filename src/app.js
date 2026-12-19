@@ -731,6 +731,20 @@ function bindFeedback() {
 }
 
 let fedit = null;
+// Basılı tutunca çalışan düğme (yanlışlıkla basılmasın): doluş çubuğu ms boyunca dolar, erken bırakınca iptal. Klavyede Enter/boşluk basılı tutulur.
+function holdButton(b, ms, done) {
+  if (!b) return;
+  let t0 = 0, raf = 0;
+  const bar = b.querySelector(".holdbar"), set = p => { if (bar) bar.style.width = (p * 100) + "%"; };
+  const stop = () => { cancelAnimationFrame(raf); t0 = 0; set(0); };
+  const step = () => { const p = Math.min(1, (Date.now() - t0) / ms); set(p); if (p >= 1) { stop(); done(); } else raf = requestAnimationFrame(step); };
+  const start = e => { if (t0) return; if (e) e.preventDefault(); t0 = Date.now(); raf = requestAnimationFrame(step); };
+  b.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop));
+  b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") start(e); });
+  b.addEventListener("keyup", e => { if (e.key === "Enter" || e.key === " ") stop(); });
+  b.addEventListener("click", e => { e.preventDefault(); if (!t0) toast("Sıfırlamak için düğmeyi basılı tut."); });
+  b.addEventListener("contextmenu", e => e.preventDefault());
+}
 function settings() {
   if (gv.mode === "test") return placement();
   const nflag = Object.keys(S.flag).length;
@@ -786,7 +800,7 @@ function settings() {
     <p>Ayet mealleri: QuranEnc.com, Rowwad Tercüme Merkezi Türkçe meali (turkish_rwwad v1.0.4). Hadis çevirileri: HadeethEnc.com, Tercüme Edilmiş Nebevî Hadisler Ansiklopedisi. Bu metinler kaynaklarının koşullarıyla, değiştirilmeden kullanılır; GPL kapsamında değildir.</p>
     <p>Ayetlerde hâfız okuyuşu (isteğe bağlı paket): Aaqib Azeez, murattal kayıtları; Wikimedia Commons (yükleyen: Atcovi). Kayıtlar ayetlere bölündü ve sıkıştırıldı, okuyuş değiştirilmedi. Lisans: CC0 1.0; Kadir, Felak ve Nâs sureleri CC BY-SA 4.0 (<a href="https://commons.wikimedia.org/wiki/File:Chapter_97,_Al-Qadr_(Murattal)_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Kadir</a>, <a href="https://commons.wikimedia.org/wiki/File:Chapter_113,_Al-Falaq_(Murattal)_v2_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Felak</a>, <a href="https://commons.wikimedia.org/wiki/File:Chapter_114,_Al-Nas_(Murattal)_v2_-_Recitation_of_the_Holy_Qur%27an.mp3" target="_blank" rel="noopener">Nâs</a>; bu dosyalar aynı lisansla paylaşılır).</p>
     <p>Yazı tipleri: Amiri ve Rubik; lisans: SIL Open Font License.</p></details>
-  <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, çalışma puanı, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger" id="reset">İlerlemeyi sıfırla</button></div>`;
+  <div class="set"><h3>İlerlemeyi sıfırla</h3><p>Kelimeler, dersler, çalışma puanı, rozetler ve takvim silinir; ayarların kalır. Sonra istersen seviye tespit sınavına girebilirsin.</p><button class="btn danger hold" id="reset"><i class="holdbar"></i><span>Sıfırlamak için basılı tut</span></button></div>`;
   app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
     const k = b.dataset.k; let v = b.dataset.v;
     S.set[k] = ["daily", "okSec", "badSec", "vrate", "goal"].includes(k) ? +v : (k === "auto" || k === "lmix" || k === "fx" || k === "hap" || k === "seq" || k === "remStreak") ? v === "true" : v;
@@ -802,13 +816,12 @@ function settings() {
   const gNo = $("#gNo"); if (gNo) gNo.onclick = () => { gate = null; settings(); };
   bindFeedback();
   $("#setTest").onclick = () => { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); window.scrollTo(0, 0); };
-  $("#reset").onclick = () => {
-    if (!confirm("Bütün ilerlemen (kelimeler, dersler, çalışma puanı, rozetler, takvim) silinecek. Ayarların ve düzelttiğin anlamlar kalır. Bu geri alınamaz. Emin misin?")) return;
+  holdButton($("#reset"), 2000, () => {
     const keep = { set: S.set, cm: S.cm, flag: S.flag, tour: S.tour };
     S = normalize(Object.assign(DEF(), keep, { welcomed: 1 })); cur = null; recent = []; hist.length = 0; save(); applyTheme();
     if (confirm("İlerlemen sıfırlandı. Şimdi seviye tespit sınavına girmek ister misin? (İstemezsen en baştan başlarsın.)")) { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); }
     else { toast("İlerleme sıfırlandı."); location.hash = "#calis"; }
-  };
+  });
   $("#bkSave").onclick = () => {
     const txt = JSON.stringify({ app: "elifba-kelime", v: 1, date: dayStr(), data: S });
     if (!IN_CLAUDE) {

@@ -27,7 +27,7 @@ export function loadParts() {
 }
 
 const fill = (tpl, head, scripts) => tpl.replace("<!-- @head -->\n", head).replace("<!-- @scripts -->\n", scripts);
-const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).filter(a => a.repo !== cfg.repo).map(a => ({ name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url: `https://${cfg.githubUser}.github.io/${a.repo}/` })));
+const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).filter(a => a.repo !== cfg.repo).map(a => { const url = `https://${cfg.githubUser}.github.io/${a.repo}/`; return { name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url, icon: a.icon ? new URL(a.icon, url).href : url + "icons/icon-192.png" }; }));
 const names = s => s.replaceAll("{{DIGER_APPS}}", DIGER_APPS).replaceAll("{{APP_BRAND}}", cfg.name.split(" ")[0]).replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
   .replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
   .replaceAll("{{FINGERPRINTS}}", JSON.stringify((cfg.fingerprints || []).map(f => f.sha256)))

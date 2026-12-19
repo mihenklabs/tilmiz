@@ -93,7 +93,7 @@ const CHECK = String.raw`(() => {
   for (const el of document.querySelectorAll("#app button, #app a[href], #app summary, #app [role=button], #app input, #app select, nav.tabs a")) {
     if (!vis(el) || el.disabled) continue;
     const r = el.getBoundingClientRect();
-    const main = el.matches(".btn, nav.tabs a, .opts button, .hub, .vrow");
+    const main = el.matches(".btn, nav.tabs a, .opts button, .hub, .vrow, .linkbtn"); // A5: sık kullanılan düğmeler ≥44 px
     if (main && r.height < 43.5) add("dokunma", name(el) + " yüksekliği " + Math.round(r.height) + " px (≥44)");
     else if (!main && (r.height < 23.5 || r.width < 23.5) && !el.closest("p, li, .note, .sub") ) add("dokunma", name(el) + " " + Math.round(r.width) + "×" + Math.round(r.height) + " px (≥24)");
   }

@@ -74,9 +74,12 @@ test("bildirim izni: kart üç günde bir çıkar, Sonra o gün gizler, Bir daha
 });
 
 test("bildirim izni reddedilmişse telefon ayarları anlatılır; yeni kullanıcıya ve kapalı hatırlatmada çıkmaz", () => {
-  let a = openApp({ state: base(), beforeParse: withNotif("denied") });
-  assert.match(a.$("#nqCard").textContent, /Ayarlar → Uygulamalar → Tilmiz Arapça → Bildirimler/);
+  let a = openApp({ state: base(), beforeParse: withNotif("denied") }); // tarayıcı: site izinleri anlatılır (O7)
+  assert.match(a.$("#nqCard").textContent, /Site ayarları/);
   assert.equal(a.$("#nqGo"), null);
+  a.close();
+  a = openApp({ state: base({ twa: 1 }), beforeParse: withNotif("denied") }); // Play uygulaması: telefonun uygulama ayarları
+  assert.match(a.$("#nqCard").textContent, /Ayarlar → Uygulamalar → Tilmiz Arapça → Bildirimler/);
   a.close();
   a = openApp({ state: { ...base(), p: {} }, beforeParse: withNotif("default") });
   assert.equal(a.$("#nqCard"), null);

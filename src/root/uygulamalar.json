@@ -23,7 +23,8 @@
         "Çeviri ve sözlük",
         "Arapça, Türkçe ve İngilizce arasında."
       ]
-    ]
+    ],
+    "icon": "icons/icon-192.png"
   },
   {
     "slug": "osmanlica",
@@ -49,7 +50,8 @@
         "Sözlük",
         "Binlerce Osmanlıca kelime, günümüz Türkçesi karşılıklarıyla."
       ]
-    ]
+    ],
+    "icon": "icons/icon-192.png"
   },
   {
     "slug": "tecvid",
@@ -75,6 +77,7 @@
         "Renkli okuma ve kendi sesin",
         "Fâtiha ve Amme cüzü kurallara göre renkli; ayeti oku, sesini kaydet ve dinle."
       ]
-    ]
+    ],
+    "icon": "icons/icon-192.png"
   }
 ]

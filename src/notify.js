@@ -203,6 +203,10 @@ function widgetData(now = Date.now()) {
 // bağlıdır, web kökeninden bağımsızdır. Tarayıcı verisi silinse ya da site başka bir adrese taşınsa da kalır. Yerel uygulama
 // açılışta {"type":"backup","t":…,"data":…} gönderir; yerel kayıt boşsa Çalış ekranında geri yükleme önerilir.
 let natBk = null, natBkAt = 0, natBkBusy = false;
+// O7: izin kapalıysa nereden açılacağı (Android uygulaması mı, tarayıcı mı)
+const notifPath = () => (typeof isPlay === "function" && isPlay()) || natPort
+  ? "Bildirim izni kapalı. Telefonun Ayarlar → Uygulamalar → {{APP_NAME}} → Bildirimler bölümünden açabilirsin."
+  : "Bildirim izni kapalı. Tarayıcıda adres çubuğundaki site simgesine (kilit ya da ayar) dokun → Site ayarları / İzinler → Bildirimler → İzin ver.";
 const natPortOn = () => !!natPort;
 async function gzPack(str) {
   if (typeof CompressionStream === "undefined") return "j:" + str;
@@ -301,7 +305,7 @@ function remCard() {
     ${st.rem !== "off" ? `<p style="margin:10px 0 4px;color:var(--ink)">Sessiz saatler</p><div class="row tight"><input type="time" id="qS" value="${esc(st.qS)}" class="timein" aria-label="Sessiz saat başlangıcı"> – <input type="time" id="qE" value="${esc(st.qE)}" class="timein" aria-label="Sessiz saat bitişi"></div>
     <p style="margin:10px 0 4px;color:var(--ink)">Serim tehlikedeyse akşam bir kez daha hatırlat</p><div class="pills">${pill("remStreak", true, "Evet")}${pill("remStreak", false, "Hayır")}</div>
     ${next ? `<p class="note">Sıradaki: <b>${when2(next.at)}</b> · “${esc(next.title)}”</p>` : `<p class="note">Şu an planlı hatırlatma yok.</p>`}
-    ${perm === "granted" ? `<button class="btn" id="remTest">Örnek bildirim göster</button>` : perm === "denied" ? `<p class="note">Bildirim izni kapalı. Telefonun Ayarlar → Uygulamalar → {{APP_NAME}} → Bildirimler bölümünden açabilirsin.</p>` : perm === "unsupported" ? `<p class="note">Bu tarayıcı bildirimleri desteklemiyor.</p>` : `<button class="btn primary" id="remAsk">Bildirimlere izin ver</button>`}` : ""}
+    ${perm === "granted" ? `<button class="btn" id="remTest">Örnek bildirim göster</button>` : perm === "denied" ? `<p class="note">${notifPath()}</p>` : perm === "unsupported" ? `<p class="note">Bu tarayıcı bildirimleri desteklemiyor.</p>` : `<button class="btn primary" id="remAsk">Bildirimlere izin ver</button>`}` : ""}
   </div>`;
 }
 function bindRemCard() {

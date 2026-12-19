@@ -64,12 +64,15 @@ test("çeviri: kelime ve cümle, üç dil", () => {
   a.close();
 });
 
-test("ayarlar: ilerlemeyi sıfırla (onaylı), ayarlar kalır; seviye sınavı ayarlardan açılır", () => {
+test("ayarlar: ilerlemeyi sıfırla (2 sn basılı tutunca), ayarlar kalır; seviye sınavı ayarlardan açılır", async () => {
   const a = openApp({ state: { ...learnedState([1, 2, 3]), tour: 1, set: { daily: 15 } }, hash: "ayarlar" });
   assert.equal(a.$$("#reset").length, 1, "tek sıfırlama düğmesi");
   assert.equal(a.$("#setReset"), null);
-  let asks = 0; a.window.confirm = () => (++asks === 1);
-  a.click("#reset");
+  a.window.confirm = () => false; // sıfırladıktan sonraki "seviye sınavı?" sorusu
+  a.click("#reset"); // kısa dokunuş sıfırlamaz
+  assert.equal(a.ev("Object.keys(S.p).length"), 3);
+  a.$("#reset").dispatchEvent(new a.window.MouseEvent("pointerdown", { bubbles: true }));
+  await new Promise(r => setTimeout(r, 2300));
   assert.equal(a.ev("Object.keys(S.p).length"), 0);
   assert.equal(a.ev("S.set.daily"), 15);
   a.go("ayarlar"); a.click("#setTest");
