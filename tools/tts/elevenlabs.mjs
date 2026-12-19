@@ -10,6 +10,7 @@
 // Toplu üretim bu araçta yok: kullanıcı örneği dinleyip onaylamadan yapılmaz.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -20,6 +21,18 @@ const OUT = process.env.EL_OUT || "D:/Claude/tmp/el-ornek";
 const W = JSON.parse(fs.readFileSync(path.join(root, "data/words.json"), "utf8"));
 const ORDER = JSON.parse(fs.readFileSync(path.join(root, "data/order.json"), "utf8"));
 
+// Toplu üretimin ham dosyaları (depo dışı, kalıcı): D:/Tilmiz/tilmiz-ses-el
+const HAM = process.env.EL_HAM || path.resolve(root, "../Tilmiz/tilmiz-ses-el");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const normT = t => String(t).replace(/\s+/g, " ").trim(); // src/sespack.js sesKey ile aynı
+const fileOf = t => crypto.createHash("sha1").update(normT(t)).digest("hex").slice(0, 16) + ".mp3";
+// Uygulamanın paketten çaldığı kelimeler (tools/tts/synth_pack.py ile aynı kural): gizli (mat) kelimeler hariç, tekrarsız; sık olan önce
+export function wordList() {
+  const mat = new Set(JSON.parse(fs.readFileSync(path.join(root, "data/mat.json"), "utf8")));
+  const seen = new Set(), out = [];
+  for (const i of [...ORDER, ...W.keys()]) { if (mat.has(i) || !W[i]) continue; const t = normT(W[i][0]); if (t && !seen.has(t)) { seen.add(t); out.push(t); } }
+  return out;
+}
 function need() { if (!KEY) { console.error("ELEVENLABS_API_KEY ortam değişkeni yok (anahtarı dosyaya yazma)."); process.exit(1); } }
 async function api(p, opt = {}) {
   const r = await fetch(API + p, { ...opt, headers: { "xi-api-key": KEY, ...(opt.headers || {}) } });
@@ -46,8 +59,9 @@ function sample() {
   return { words: words.map(i => ({ id: i, ar: W[i][0], ok: W[i][1], tr: W[i][2] })), sents: pick.map(r => ({ ar: r[0], tr: r[1] })) };
 }
 
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 const cmd = process.argv[2] || "hesap";
-if (cmd === "hesap") {
+if (!isMain) { /* modül olarak içe alındı (el_pack.mjs) */ } else if (cmd === "hesap") {
   const w = W.reduce((a, x) => a + chars(x[0]) + 1, 0);
   const S = JSON.parse(fs.readFileSync(path.join(root, "data/sentences.json"), "utf8"));
   const rows = (S.s || []).filter(r => Array.isArray(r) && typeof r[0] === "string");
@@ -81,4 +95,38 @@ if (cmd === "hesap") {
 <h2>ElevenLabs örnek: ${words.length} kelime + ${sents.length} cümle</h2><p>Model ${MODEL}, ses ${voice}. Harekeye sadık mı, doğal mı? Toplu üretim senin onayınla.</p>
 <h3>Kelimeler</h3><table>${items.filter(x => x.f[0] === "k").map(row).join("")}</table><h3>Cümleler</h3><table>${items.filter(x => x.f[0] === "c").map(row).join("")}</table></html>`);
   console.log(`${items.length} kayıt → ${OUT} (yaklaşık ${used} karakter)`);
-} else { console.error("Komut: hesap | kota | sesler | ornek <ses_id>"); process.exit(1); }
+} else if (cmd === "kelimeler") {
+  // Bütün kelimeler (gizli/uygunsuz kelimeler hariç, aynı yazılış bir kez), sık kullanılandan seyreğe.
+  // Kesintiye dayanıklı: üretilmiş dosya atlanır; 429/5xx/ağ hatasında bekleyip yeniden dener; kota yetmezse başlamaz.
+  //   node tools/tts/elevenlabs.mjs kelimeler <ses_id> [--dene]   (--dene: yalnızca sayar, istek göndermez)
+  need();
+  const voice = process.argv[3]; if (!voice) { console.error("ses kimliği ver"); process.exit(1); }
+  const list = wordList(), dir = path.join(HAM, "kelime-mp3"); fs.mkdirSync(dir, { recursive: true });
+  const todo = list.filter(t => !fs.existsSync(path.join(dir, fileOf(t))));
+  const need_ = todo.reduce((a, t) => a + chars(t), 0);
+  const sub = await (await api("/user/subscription")).json(), left = sub.character_limit - sub.character_count;
+  console.log(`${list.length} kelime · üretilecek ${todo.length} (${need_} karakter) · kalan kota ${left}`);
+  if (need_ > left) { console.error("Kota yetmiyor; başlamıyorum."); process.exit(2); }
+  if (process.argv.includes("--dene")) process.exit(0);
+  const log = fs.openSync(path.join(HAM, "kelime-uretim.log"), "a");
+  let done = 0, failed = 0, stop = false, k = 0;
+  const one = async t => {
+    for (let tries = 0; tries < 8 && !stop; tries++) {
+      try {
+        const r = await fetch(`${API}/text-to-speech/${voice}?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": KEY, "Content-Type": "application/json" }, body: JSON.stringify({ text: t, model_id: MODEL, language_code: "ar" }) });
+        if (r.ok) { const f = path.join(dir, fileOf(t)); fs.writeFileSync(f + ".tmp", Buffer.from(await r.arrayBuffer())); fs.renameSync(f + ".tmp", f); return true; }
+        const body = (await r.text()).slice(0, 200);
+        if (r.status === 429 || r.status >= 500) { await sleep(Math.min(60000, 2000 * 2 ** tries)); continue; }
+        fs.writeSync(log, `${new Date().toISOString()} ${r.status} ${t} ${body}\n`);
+        if (r.status === 401 || /quota|credits|limit/i.test(body)) stop = true; // anahtar ya da kota sorunu: dur
+        return false;
+      } catch (e) { await sleep(Math.min(60000, 2000 * 2 ** tries)); }
+    }
+    return false;
+  };
+  const worker = async () => { while (!stop && k < todo.length) { const t = todo[k++]; if (await one(t)) done++; else failed++; if ((done + failed) % 500 === 0) fs.writeSync(log, `${new Date().toISOString()} ${done + failed}/${todo.length} (hata ${failed})\n`); } };
+  await Promise.all([worker(), worker(), worker()]);
+  const s2 = await (await api("/user/subscription")).json();
+  const msg = `bitti: üretilen ${done}, hata ${failed}${stop ? " (durduruldu)" : ""} · kullanılan ${s2.character_count}/${s2.character_limit}`;
+  fs.writeSync(log, new Date().toISOString() + " " + msg + "\n"); console.log(msg);
+} else { console.error("Komut: hesap | kota | sesler | ornek <ses_id> | kelimeler <ses_id> [--dene]"); process.exit(1); }
