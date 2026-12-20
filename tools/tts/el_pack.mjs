@@ -10,7 +10,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { wordList } from "./elevenlabs.mjs";
+import { wordList, sentenceList } from "./elevenlabs.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HAM = process.env.EL_HAM || path.resolve(root, "../Tilmiz/tilmiz-ses-el");
@@ -27,32 +27,40 @@ const toOpus = (src, dst) => new Promise((ok, no) => {
   p.on("exit", c => c === 0 ? ok() : no(new Error("ffmpeg " + src)));
 });
 
-const list = wordList(), mp3 = path.join(HAM, "kelime-mp3"), opus = path.join(HAM, "kelime-opus-" + TEMPO);
-fs.mkdirSync(opus, { recursive: true });
-const have = list.filter(t => fs.existsSync(path.join(mp3, fileOf(t) + ".mp3")));
-console.log(`${have.length}/${list.length} kelimenin sesi var`);
-let k = 0;
-await Promise.all(Array.from({ length: ES }, async () => {
-  while (k < have.length) { const t = have[k++], o = path.join(opus, fileOf(t) + ".opus"); if (!fs.existsSync(o)) await toOpus(path.join(mp3, fileOf(t) + ".mp3"), o); }
-}));
-const blobs = have.map(t => [t, fs.readFileSync(path.join(opus, fileOf(t) + ".opus"))]);
-const ver = crypto.createHash("sha1").update(Buffer.concat(blobs.map(([t, b]) => Buffer.concat([Buffer.from(t), b])))).digest("hex").slice(0, 8);
-const dir = path.join(OUT, "kelime"); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-const index = {}, parts = []; let cur = [], curLen = 0, size = 0;
-const flush = () => { const name = `kelime/p${parts.length}.${ver}.bin`; fs.writeFileSync(path.join(OUT, name), Buffer.concat(cur)); parts.push(name); cur = []; curLen = 0; };
-for (const [t, b] of blobs) { if (curLen && curLen + b.length > PART_MAX) flush(); index[t] = [parts.length, curLen, b.length]; cur.push(b); curLen += b.length; size += b.length; }
-if (cur.length) flush();
-const idxName = `kelime/index.${ver}.json`, idx = JSON.stringify(index);
-fs.writeFileSync(path.join(OUT, idxName), idx);
 const nf = n => n.toLocaleString("tr-TR");
-const packs = [{ id: "kelime", title: "Kelime sesleri", desc: `Sözlükteki kelimeler, insan sesine yakın seslendirme (${nf(have.length)} kayıt)`, ver, size: size + Buffer.byteLength(idx), index: idxName, parts }];
+// Bir paketi kur: <id>-mp3 → <id>-opus-<hız> → <OUT>/<id>/{index,parçalar}
+async function build(id, list, title, desc) {
+  const mp3 = path.join(HAM, id + "-mp3"), opus = path.join(HAM, id + "-opus-" + TEMPO);
+  if (!fs.existsSync(mp3)) return null;
+  fs.mkdirSync(opus, { recursive: true });
+  const have = list.filter(t => fs.existsSync(path.join(mp3, fileOf(t) + ".mp3")));
+  console.log(`${id}: ${have.length}/${list.length} kaydın sesi var`);
+  let k = 0;
+  await Promise.all(Array.from({ length: ES }, async () => {
+    while (k < have.length) { const t = have[k++], o = path.join(opus, fileOf(t) + ".opus"); if (!fs.existsSync(o)) await toOpus(path.join(mp3, fileOf(t) + ".mp3"), o); }
+  }));
+  const blobs = have.map(t => [t, fs.readFileSync(path.join(opus, fileOf(t) + ".opus"))]);
+  const ver = crypto.createHash("sha1").update(Buffer.concat(blobs.map(([t, b]) => Buffer.concat([Buffer.from(t), b])))).digest("hex").slice(0, 8);
+  const dir = path.join(OUT, id); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  const index = {}, parts = []; let cur = [], curLen = 0, size = 0;
+  const flush = () => { const name = `${id}/p${parts.length}.${ver}.bin`; fs.writeFileSync(path.join(OUT, name), Buffer.concat(cur)); parts.push(name); cur = []; curLen = 0; };
+  for (const [t, b] of blobs) { if (curLen && curLen + b.length > PART_MAX) flush(); index[t] = [parts.length, curLen, b.length]; cur.push(b); curLen += b.length; size += b.length; }
+  if (cur.length) flush();
+  const idxName = `${id}/index.${ver}.json`, idx = JSON.stringify(index);
+  fs.writeFileSync(path.join(OUT, idxName), idx);
+  console.log(`${id}: sürüm ${ver} · ${have.length} kayıt · ${(size / 1048576).toFixed(1)} MB · ${parts.length} parça`);
+  return { id, title, desc: `${desc} (${nf(have.length)} kayıt)`, ver, size: size + Buffer.byteLength(idx), index: idxName, parts };
+}
+const packs = [
+  await build("kelime", wordList(), "Kelime sesleri", "Sözlükteki kelimeler, insan sesine yakın seslendirme"),
+  await build("cumle", sentenceList(), "Cümle sesleri", "Diyaloglar ve örnek cümleler"),
+].filter(Boolean);
 fs.writeFileSync(path.join(OUT, "packs.json"), JSON.stringify(packs, null, 1) + "\n");
-// eski (kendi eğittiğimiz modelin) cümle paketi yerelde kalmasın: listede yok, dosyaları da silinir
-fs.rmSync(path.join(OUT, "cumle"), { recursive: true, force: true });
 fs.writeFileSync(path.join(OUT, "LISANS.md"), `# Ses paketleri: kaynak ve lisans
 
-**Kelime sesleri** ElevenLabs ile üretildi (model eleven_multilingual_v2, kütüphane sesi “Mazen Lawand”). Ücretli plan (Creator)
-ticari kullanıma izin veriyor; atıf zorunlu olmasa da kaynak belirtilir. Sesler Ogg Opus'a çevrildi ve baştaki/sondaki
-sessizlik kırpıldı; okuyuş değiştirilmedi. Kelime metinleri Tilmiz Arapça'nın sözlüğünden (Vikisözlük/kaikki, CC BY-SA 4.0).
+**Kelime ve cümle sesleri** ElevenLabs ile üretildi (model eleven_multilingual_v2, kütüphane sesi “Mazen Lawand”). Ücretli plan
+(Creator) ticari kullanıma izin veriyor; atıf zorunlu olmasa da kaynak belirtilir. Sesler Ogg Opus'a çevrildi, baştaki/sondaki
+sessizlik kırpıldı ve perde korunarak %85 hıza yavaşlatıldı; okuyuş değiştirilmedi.
+Metinler: kelimeler Tilmiz Arapça sözlüğünden (Vikisözlük/kaikki, CC BY-SA 4.0); örnek cümleler Tatoeba (CC BY 2.0 FR) ve
+Tilmiz'in kendi cümleleri; diyaloglar Tilmiz'in kendi metinleri.
 `);
-console.log(`Paket: ${OUT} · sürüm ${ver} · ${have.length} kayıt · ${(size / 1048576).toFixed(1)} MB · ${parts.length} parça`);

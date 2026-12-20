@@ -76,7 +76,7 @@ function sesBox() {
     return `<div class="sesrow"><div><b>${esc(p.title)}</b><span>${esc(p.desc || "")} · ${sesMB(p.size || 0)}</span>${busy ? `<span class="mini wide"><i style="width:${Math.round(100 * sesBusy.done / sesBusy.total)}%"></i></span><span>%${Math.round(100 * sesBusy.done / sesBusy.total)} indirildi</span>` : ""}</div>
       ${busy ? "" : on && !old ? `<button class="btn sm" data-sesdel="${esc(p.id)}">Sil</button>` : `<button class="btn sm primary" data-sesget="${esc(p.id)}">${old ? "Güncelle" : "İndir"}</button>`}</div>`;
   }).join("");
-  return `<div class="set" id="sesSet"><h3>Ses paketleri</h3><p>İnsan sesine yakın bir sesle okunmuş kelimeler. İsteğe bağlıdır; indirince internetsiz çalışır ve telefonun sesinin yerine kullanılır (pakette olmayanlar telefonun sesiyle okunur). Wi-Fi’de indirmen önerilir.</p>${sesPacks.length ? rows : "<p class=\"note mut\">Ses paketleri henüz hazır değil.</p>"}</div>`;
+  return `<div class="set" id="sesSet"><h3>Ses paketleri</h3><p>İnsan sesine yakın bir sesle okunmuş kelimeler, diyaloglar ve örnek cümleler. İsteğe bağlıdır; indirince internetsiz çalışır ve telefonun sesinin yerine kullanılır (pakette olmayanlar telefonun sesiyle okunur). Wi-Fi’de indirmen önerilir.</p>${sesPacks.length ? rows : "<p class=\"note mut\">Ses paketleri henüz hazır değil.</p>"}</div>`;
 }
 function sesRefresh() { const el = $("#sesSet"); if (!el || view !== "ayarlar") return; el.outerHTML = sesBox(); sesBind(); }
 function sesBind() {

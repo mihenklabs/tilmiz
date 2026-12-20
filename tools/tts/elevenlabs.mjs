@@ -33,6 +33,17 @@ export function wordList() {
   for (const i of [...ORDER, ...W.keys()]) { if (mat.has(i) || !W[i]) continue; const t = normT(W[i][0]); if (t && !seen.has(t)) { seen.add(t); out.push(t); } }
   return out;
 }
+// Cümleler (öncelik sırasıyla, tekrarsız): diyaloglar; sonra kelime sıklığı sırasıyla her kelimenin ilk 3 örnek cümlesi
+// (sözlükte gösterilenler), ardından kalan örnek cümleler (cümle pratiği 2–8 kelimelik olanları kullanır)
+export function sentenceList() {
+  const seen = new Set(), out = [], add = t => { t = normT(t || ""); if (t && !seen.has(t)) { seen.add(t); out.push(t); } };
+  for (const [, lines] of JSON.parse(fs.readFileSync(path.join(root, "data/dialogs.json"), "utf8"))) for (const l of lines) add(l[0]);
+  const S = JSON.parse(fs.readFileSync(path.join(root, "data/sentences.json"), "utf8"));
+  const ord = [...ORDER, ...W.keys()];
+  for (const i of ord) for (const j of (S.w[i] || []).slice(0, 3)) add(S.s[j] && S.s[j][0]);
+  for (const i of ord) for (const j of (S.w[i] || []).slice(3)) add(S.s[j] && S.s[j][0]);
+  return out;
+}
 function need() { if (!KEY) { console.error("ELEVENLABS_API_KEY ortam değişkeni yok (anahtarı dosyaya yazma)."); process.exit(1); } }
 async function api(p, opt = {}) {
   const r = await fetch(API + p, { ...opt, headers: { "xi-api-key": KEY, ...(opt.headers || {}) } });
@@ -129,4 +140,47 @@ if (!isMain) { /* modül olarak içe alındı (el_pack.mjs) */ } else if (cmd ==
   const s2 = await (await api("/user/subscription")).json();
   const msg = `bitti: üretilen ${done}, hata ${failed}${stop ? " (durduruldu)" : ""} · kullanılan ${s2.character_count}/${s2.character_limit}`;
   fs.writeSync(log, new Date().toISOString() + " " + msg + "\n"); console.log(msg);
-} else { console.error("Komut: hesap | kota | sesler | ornek <ses_id> | kelimeler <ses_id> [--dene]"); process.exit(1); }
+} else if (cmd === "cumleler") {
+  // Cümleler öncelik sırasıyla: 1) 40 günlük diyalog, 2) sözlük ve cümle pratiğindeki örnek cümleler (kelime sıklığı sırasıyla;
+  // önce her kelimenin ilk 3 örneği, sonra kalanlar). Bütçe: --butce kredi (varsayılan 85000), kalan kredi --taban'ın
+  // (varsayılan 7000) altına inince durur. 50'lik partiler; her partiden sonra kota okunur. Kaldığı yerden devam eder.
+  //   node tools/tts/elevenlabs.mjs cumleler <ses_id> [--butce 85000] [--taban 7000] [--limit N]
+  need();
+  const voice = process.argv[3]; if (!voice) { console.error("ses kimliği ver"); process.exit(1); }
+  const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? +process.argv[i + 1] : d; };
+  const BUDGET = arg("--butce", 85000), FLOOR = arg("--taban", 7000), LIMIT = arg("--limit", Infinity);
+  const list = sentenceList(), dir = path.join(HAM, "cumle-mp3"); fs.mkdirSync(dir, { recursive: true });
+  const todo = list.filter(t => !fs.existsSync(path.join(dir, fileOf(t)))).slice(0, LIMIT);
+  const quota = async () => { const j = await (await api("/user/subscription")).json(); return [j.character_count, j.character_limit - j.character_count]; };
+  const [used0, left0] = await quota();
+  console.log(`${list.length} cümle · üretilecek ${todo.length} · kalan kota ${left0} · bütçe ${BUDGET}, taban ${FLOOR}`);
+  const log = fs.openSync(path.join(HAM, "cumle-uretim.log"), "a");
+  let done = 0, failed = 0, k = 0, stop = false, why = "", est = 0;
+  // ElevenLabs'in sayacı gecikmeli güncellenir: kendi tahminimiz (harekesiz karakter) de tutulur, büyük olan sayılır
+  const bare = t => [...t.replace(/[\u064B-\u065F\u0670\u0640]/g, "")].length;
+  const one = async t => {
+    for (let tries = 0; tries < 8 && !stop; tries++) {
+      try {
+        const r = await fetch(`${API}/text-to-speech/${voice}?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": KEY, "Content-Type": "application/json" }, body: JSON.stringify({ text: t, model_id: MODEL, language_code: "ar" }) });
+        if (r.ok) { const f = path.join(dir, fileOf(t)); fs.writeFileSync(f + ".tmp", Buffer.from(await r.arrayBuffer())); fs.renameSync(f + ".tmp", f); est += Math.ceil(bare(t) * 0.56); /* ölçülen: ElevenLabs harekesiz karakterin ~%54'ünü sayıyor (20 Aralık) */ return true; }
+        const body = (await r.text()).slice(0, 200);
+        if (r.status === 429 || r.status >= 500) { await sleep(Math.min(60000, 2000 * 2 ** tries)); continue; }
+        fs.writeSync(log, `${new Date().toISOString()} ${r.status} ${t} ${body}\n`);
+        if (r.status === 401 || /quota|credits|limit/i.test(body)) { stop = true; why = "kota/anahtar"; }
+        return false;
+      } catch (e) { await sleep(Math.min(60000, 2000 * 2 ** tries)); }
+    }
+    return false;
+  };
+  while (!stop && k < todo.length) {
+    const batch = todo.slice(k, k + 50); k += 50;
+    let j = 0; await Promise.all([0, 1, 2].map(async () => { while (j < batch.length && !stop) { const t = batch[j++]; if (await one(t)) done++; else failed++; } }));
+    const [used, leftApi] = await quota(), spent = Math.max(used - used0, est), left = Math.min(leftApi, left0 - est);
+    fs.writeSync(log, `${new Date().toISOString()} ${Math.min(k, todo.length)}/${todo.length} · harcanan ~${spent} · kalan ~${left}\n`);
+    if (left < FLOOR + 1500) { stop = true; why = `kalan kredi ~${left} (taban ${FLOOR})`; }
+    else if (spent >= BUDGET) { stop = true; why = `bütçe doldu (~${spent})`; }
+  }
+  const [used, left] = await quota();
+  const msg = `bitti: üretilen ${done}, hata ${failed}${why ? " · durdu: " + why : ""} · bu çalışmada harcanan ${used - used0} · kalan ${left}`;
+  fs.writeSync(log, new Date().toISOString() + " " + msg + "\n"); console.log(msg);
+} else { console.error("Komut: hesap | kota | sesler | ornek <ses_id> | kelimeler <ses_id> [--dene] | cumleler <ses_id>"); process.exit(1); }
