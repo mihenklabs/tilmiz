@@ -113,3 +113,15 @@ test("Yeni kökende ilk açılış: yerel kayıt hiç yoksa Android yedeği sorm
   assert.deepEqual(b.errors, []);
   b.close();
 });
+
+test("Yinelenen kart (1962 = 481 بَقِيَ): gizli, ilerlemesi asıl karta aktarılır", () => {
+  const now = Math.floor(Date.now() / 60000);
+  const a = openApp({ state: { v: 1, welcomed: 1, tour: 1, p: { 1962: [6, now + 9999, 5, 0, now - 10], 481: [3, now + 99, 2, 1, now - 100] } }, hash: "calis" });
+  assert.equal(a.ev("S.p[1962]"), undefined);
+  assert.deepEqual(JSON.parse(a.ev("JSON.stringify(S.p[481])"))[0], 6);
+  assert.equal(a.ev("OFF(1962)"), true);
+  a.close();
+  const b = openApp({ state: { v: 1, welcomed: 1, tour: 1, p: { 1962: [2, now, 1, 0, now], 481: [7, now + 9999, 9, 0, now - 5] } }, hash: "calis" });
+  assert.equal(JSON.parse(b.ev("JSON.stringify(S.p[481])"))[0], 7, "asıl kart daha ileriyse korunur");
+  b.close();
+});

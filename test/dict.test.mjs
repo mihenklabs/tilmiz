@@ -54,7 +54,7 @@ test("gizli kelimeler sözlükte yok", () => {
     const r = search(W[i][0]);
     assert.ok(!r.includes(i));
   }
-  assert.equal(a.ev("dictIds().length"), 11719 - 65);
+  assert.equal(a.ev("dictIds().length"), 11719 - 65 - 1); // + 1 yinelenen kart (DUP)
 });
 
 test("çeviri ekranı: kelime ara, karşılıkları gör, öğrenmeye ekle", () => {

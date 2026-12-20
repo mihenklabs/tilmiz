@@ -7,6 +7,9 @@ const W = DATA("words");
 const N = W.length;
 const OFF = i => !!(S.flag[i] || MAT.has(+i));
 const MAT = new Set(DATA("mat")); // 7+ yaş için gizlenen kelimeler
+// Yinelenen kartlar: gizlenir, ilerleme asıl karta aktarılır (normalize). 1962 = 481 بَقِيَ (G2 denetimi, 20 Aralık 2026)
+const DUP = { 1962: 481 };
+for (const k in DUP) MAT.add(+k);
 const ORDER = DATA("order");
 const POSI = new Array(N); ORDER.forEach((id, p) => { POSI[id] = p; });
 const CORE = 710;
@@ -63,7 +66,19 @@ function suggestFix(i) {
 // ---------- state ----------
 const KEY = "elifba-kelime-v1";
 const DEF = () => ({ v: 1, t: 0, next: 0, p: {}, flag: {}, set: { seq: true, daily: 10, dir: "mix", auto: true, okSec: 2, badSec: 4, cjT: "mix", cjP: "basic", cjK: "form", hk: "on", lmix: true, triM: "mix", voice: "auto", vrate: 0.85, goal: 100, fx: true, rem: "auto", remT: "19:00", qS: "21:00", qE: "08:00", remStreak: true }, prio: [], cj: { r: 0, w: 0, s: {} }, sp: { r: 0, w: 0 }, log: {}, gr: {}, md: {}, ds: {}, tb: {}, place: null, cm: {}, welcomed: 0, day: { d: "", n: 0, r: 0, bonus: 0 }, streak: { last: "", c: 0 } });
-function normalize(o) { const d = DEF(); o = o && typeof o === "object" ? o : {}; return Object.assign(d, o, { set: Object.assign(d.set, o.set || {}), day: Object.assign(d.day, o.day || {}), streak: Object.assign(d.streak, o.streak || {}), p: o.p || {}, flag: o.flag || {}, prio: o.prio || [], cj: Object.assign({ r: 0, w: 0, s: {} }, o.cj || {}), sp: Object.assign({ r: 0, w: 0 }, o.sp || {}), log: o.log || {}, gr: o.gr || {}, md: o.md || {}, ds: o.ds || {}, tb: o.tb || {}, place: o.place || null, cm: o.cm || {} }); }
+function normalize(o) { return mergeDup(normalize0(o)); }
+// Yinelenen kartın ilerlemesi asıl karta: daha ileri (yıldızı yüksek, eşitse daha yeni çalışılmış) olan kalır; hiçbir ilerleme kaybolmaz
+function mergeDup(r) {
+  for (const k in DUP) {
+    const a = r.p[k], t = DUP[k], b = r.p[t];
+    if (a) { if (!b || a[0] > b[0] || (a[0] === b[0] && (a[4] || 0) > (b[4] || 0))) r.p[t] = a; delete r.p[k]; }
+    if (r.cm && r.cm[k] !== undefined) { if (r.cm[t] === undefined) r.cm[t] = r.cm[k]; delete r.cm[k]; }
+    if (r.flag) delete r.flag[k];
+    if (r.prio) r.prio = r.prio.filter(i => +i !== +k);
+  }
+  return r;
+}
+function normalize0(o) { const d = DEF(); o = o && typeof o === "object" ? o : {}; return Object.assign(d, o, { set: Object.assign(d.set, o.set || {}), day: Object.assign(d.day, o.day || {}), streak: Object.assign(d.streak, o.streak || {}), p: o.p || {}, flag: o.flag || {}, prio: o.prio || [], cj: Object.assign({ r: 0, w: 0, s: {} }, o.cj || {}), sp: Object.assign({ r: 0, w: 0 }, o.sp || {}), log: o.log || {}, gr: o.gr || {}, md: o.md || {}, ds: o.ds || {}, tb: o.tb || {}, place: o.place || null, cm: o.cm || {} }); }
 let S = DEF();
 // freshLocal: bu kökende hiç kayıt yok (yeni adrese taşınma ya da tarayıcı verisi silinmiş): Android yedeği sorulmadan geri yüklenir
 let loadErr = "", freshLocal = true;
