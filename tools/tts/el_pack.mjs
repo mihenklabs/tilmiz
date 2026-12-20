@@ -1,7 +1,7 @@
 // ElevenLabs kelime seslerinden uygulamanın ses paketini kurar (src/sespack.js biçimi; tools/tts/synth_pack.py ile aynı düzen).
 //   girdi: D:/Tilmiz/tilmiz-ses-el/kelime-mp3/<sha1(metin)>.mp3   (tools/tts/elevenlabs.mjs kelimeler)
 //   çıktı: D:/Tilmiz/tilmiz-ses/{packs.json, LISANS.md, kelime/index.<ver>.json, kelime/p<n>.<ver>.bin}
-// Her ses Ogg Opus'a çevrilir (mono 24 kHz, 32 kbps; baş/son sessizliği kırpılır), ≤20 MB parçalarda art arda eklenir.
+// Her ses Ogg Opus'a çevrilir (mono 24 kHz, 32 kbps; baş/son sessizliği kırpılır, %85 hıza yavaşlatılır), ≤20 MB parçalarda art arda eklenir.
 // Kullanım: node tools/tts/el_pack.mjs [--es 4]
 // Yayın ayrı adımdır: kullanıcı dinleyip onaylamadan D:/Tilmiz/mihenklabs.github.io/tilmiz-ses'e kopyalanmaz.
 import fs from "node:fs";
@@ -16,16 +16,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const HAM = process.env.EL_HAM || path.resolve(root, "../Tilmiz/tilmiz-ses-el");
 const OUT = process.env.SES_OUT || path.resolve(root, "../Tilmiz/tilmiz-ses");
 const FF = process.env.FFMPEG || "ffmpeg", PART_MAX = 20 * 1024 * 1024;
+// Hız: kullanıcı kararı (20 Aralık 2026) %85; perde değişmeden yavaşlatılır. Değişirse opus önbelleği (kelime-opus-<hız>) yeniden kurulur.
+const TEMPO = +(process.env.TEMPO || 0.85);
 const ES = +(process.argv[process.argv.indexOf("--es") + 1] || 0) || Math.max(2, os.cpus().length - 1);
 const normT = t => String(t).replace(/\s+/g, " ").trim();
 const fileOf = t => crypto.createHash("sha1").update(normT(t)).digest("hex").slice(0, 16);
 
 const toOpus = (src, dst) => new Promise((ok, no) => {
-  const p = spawn(FF, ["-y", "-v", "error", "-i", src, "-ac", "1", "-ar", "24000", "-af", "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,areverse", "-c:a", "libopus", "-b:a", "32k", "-application", "voip", dst]);
+  const p = spawn(FF, ["-y", "-v", "error", "-i", src, "-ac", "1", "-ar", "24000", "-af", `silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,areverse,atempo=${TEMPO}`, "-c:a", "libopus", "-b:a", "32k", "-application", "voip", dst]);
   p.on("exit", c => c === 0 ? ok() : no(new Error("ffmpeg " + src)));
 });
 
-const list = wordList(), mp3 = path.join(HAM, "kelime-mp3"), opus = path.join(HAM, "kelime-opus");
+const list = wordList(), mp3 = path.join(HAM, "kelime-mp3"), opus = path.join(HAM, "kelime-opus-" + TEMPO);
 fs.mkdirSync(opus, { recursive: true });
 const have = list.filter(t => fs.existsSync(path.join(mp3, fileOf(t) + ".mp3")));
 console.log(`${have.length}/${list.length} kelimenin sesi var`);
