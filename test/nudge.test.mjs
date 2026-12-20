@@ -113,7 +113,7 @@ test("çapraz tanıtım: 3 saatten sonra bir kez Tilmiz ailesi kartı; Ayarlar'd
   a = openApp({ state: base({ use: 200, rv: { done: 1 } }) });
   assert.ok(a.$("#apCard"));
   const links = a.$$("#apCard a.app").map(x => x.getAttribute("href"));
-  assert.deepEqual(links, ["https://mihenklabs.github.io/tilmiz-osmanlica/", "https://mihenklabs.github.io/tilmiz-tecvid/"]);
+  assert.deepEqual(links, ["https://tilmiz-osmanlica.github.io/", "https://tilmiz-tecvid.github.io/"]);
   a.click("#apNo");
   assert.equal(a.$("#apCard"), null);
   assert.equal(a.ev("S.ap.done"), 1);

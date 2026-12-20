@@ -24,7 +24,8 @@
         "Arapça, Türkçe ve İngilizce arasında."
       ]
     ],
-    "icon": "icons/icon-192.png"
+    "icon": "icons/icon-192.png",
+    "url": "https://tilmiz-arapca.github.io/"
   },
   {
     "slug": "osmanlica",
@@ -51,7 +52,8 @@
         "Binlerce Osmanlıca kelime, günümüz Türkçesi karşılıklarıyla."
       ]
     ],
-    "icon": "icons/icon-192.png"
+    "icon": "icons/icon-192.png",
+    "url": "https://tilmiz-osmanlica.github.io/"
   },
   {
     "slug": "tecvid",
@@ -78,6 +80,7 @@
         "Fâtiha ve Amme cüzü kurallara göre renkli; ayeti oku, sesini kaydet ve dinle."
       ]
     ],
-    "icon": "icons/icon-192.png"
+    "icon": "icons/icon-192.png",
+    "url": "https://tilmiz-tecvid.github.io/"
   }
 ]

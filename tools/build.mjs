@@ -27,9 +27,12 @@ export function loadParts() {
 }
 
 const fill = (tpl, head, scripts) => tpl.replace("<!-- @head -->\n", head).replace("<!-- @scripts -->\n", scripts);
-const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).filter(a => a.repo !== cfg.repo).map(a => { const url = `https://${cfg.githubUser}.github.io/${a.repo}/`; return { name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url, icon: a.icon ? new URL(a.icon, url).href : url + "icons/icon-192.png" }; }));
+// Uygulamanın kendi adresi (19 Aralık: her uygulama kendi GitHub organizasyonunda, kendi kökeninde)
+const SITE = cfg.siteUrl || `https://${cfg.githubUser}.github.io/${cfg.repo}/`;
+const appUrl = a => a.url || `https://${cfg.githubUser}.github.io/${a.repo}/`;
+const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).filter(a => a.repo !== cfg.repo).map(a => { const url = appUrl(a); return { name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url, icon: a.icon ? new URL(a.icon, url).href : url + "icons/icon-192.png" }; }));
 const names = s => s.replaceAll("{{DIGER_APPS}}", DIGER_APPS).replaceAll("{{APP_BRAND}}", cfg.name.split(" ")[0]).replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
-  .replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
+  .replaceAll("{{APP_URL}}", SITE).replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
   .replaceAll("{{FINGERPRINTS}}", JSON.stringify((cfg.fingerprints || []).map(f => f.sha256)))
   .replaceAll("{{PLAY_BILLING}}", cfg.playBilling ? "1" : "0")
   .replace(/<!--billing-->([\s\S]*?)<!--\/billing-->/g, (m, x) => cfg.playBilling ? x : "")
@@ -67,7 +70,7 @@ export function buildSite(out = r("dist/site"), p = loadParts()) {
   for (const f of walk(pwa)) {
     const rel = path.relative(pwa, f);
     if (rel === "sw.js" || /assetlinks-diger\.json$/.test(rel)) continue;
-    if (/assetlinks\.json$/.test(rel)) { emit(rel, JSON.stringify(mergeAssetlinks(), null, 2) + "\n"); continue; }
+    if (/assetlinks\.json$/.test(rel)) { emit(rel, JSON.stringify(JSON.parse(names(read("src/pwa/.well-known/assetlinks.json"))), null, 2) + "\n"); continue; } // kendi kökeninde yalnızca bu uygulama
     const buf = fs.readFileSync(f);
     emit(rel, /\.(html|webmanifest|md|json)$/.test(rel) ? names(buf.toString("utf8")) : buf);
   }
@@ -112,8 +115,14 @@ if ("serviceWorker" in navigator) {
   const preload = Object.entries(dataUrls).filter(([k]) => !LAZY.includes(k)).map(([, u]) => u).map(u => `<link rel="preload" href="${u}" as="fetch" crossorigin="anonymous">\n`).join("")
     + `<link rel="preload" href="${jsName}" as="script">\n`;
   // Arama motorları ve paylaşım önizlemeleri için (Open Graph, yapılandırılmış veri)
-  const siteUrl = `https://${cfg.githubUser}.github.io/${cfg.repo}/`;
+  const siteUrl = SITE;
   emit("og.png", fs.readFileSync(r("store/feature-graphic-1024x500.png")));
+  // Uygulama kendi kökeninde (siteUrl): kendi robots.txt ve site haritası
+  if (new URL(siteUrl).pathname === "/") {
+    emit("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}sitemap.xml\n`);
+    const day = new Date().toISOString().slice(0, 10);
+    emit("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[[siteUrl, "1.0"], [siteUrl + "privacy.html", "0.3"]].map(([u, p]) => `  <url><loc>${u}</loc><lastmod>${day}</lastmod><priority>${p}</priority></url>`).join("\n")}\n</urlset>\n`);
+  }
   const seoDesc = "Türkçe konuşanlar için ücretsiz, reklamsız Arapça öğrenme: 11.700+ kelime, aralıklı tekrar, Elifbâ, dil bilgisi dersleri, Kur’an ayetleri ve hadisler kelime kelime.";
   const ld = { "@context": "https://schema.org", "@type": "WebApplication", name: cfg.name, url: siteUrl, applicationCategory: "EducationalApplication", operatingSystem: "Android, Web", inLanguage: "tr", description: seoDesc, isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "TRY" }, author: { "@type": "Organization", name: cfg.developer, url: `https://${cfg.githubUser}.github.io/` } };
   const pwaHead = `<meta name="theme-color" content="${cfg.themeColor}">
@@ -134,7 +143,7 @@ ${preload}`;
   emit("index.html", names(fill(tpl, head, boot)));
 
   const version = hash(files.slice().sort().map(f => f + ":" + hash(fs.readFileSync(path.join(out, f)))).join("|"));
-  const core = ["./", ...files.filter(f => !f.startsWith(".well-known") && !f.startsWith("ceviri/") && !/\.(md)$/.test(f) && f !== "LICENSE" && f !== ".nojekyll")];
+  const core = ["./", ...files.filter(f => !f.startsWith(".well-known") && !f.startsWith("ceviri/") && !/\.(md)$/.test(f) && !["robots.txt", "sitemap.xml"].includes(f) && f !== "LICENSE" && f !== ".nojekyll")];
   const sw = names(read("src/pwa/sw.js")).replace("__VERSION__", version).replace("__CORE__", JSON.stringify(core));
   emit("sw.js", sw);
   return { out, files, version };
@@ -170,7 +179,7 @@ export function buildRoot(out = r("dist/root")) {
   fs.writeFileSync(path.join(out, ".well-known/assetlinks.json"), JSON.stringify(mergeAssetlinks(), null, 2) + "\n");
   // Tanıtım sayfası. Bağış bölümü yalnızca app.config.json donateUrl doluysa görünür (https bağlantısı).
   const donate = /^https:\/\//.test(cfg.donateUrl || "");
-  const home = `https://${cfg.githubUser}.github.io/`, app = home + cfg.repo + "/";
+  const home = `https://${cfg.githubUser}.github.io/`, app = SITE;
   const FAQ = [
     [`${cfg.name} gerçekten ücretsiz mi?`, "Evet. Reklam, abonelik ya da kilitli içerik yok; bütün bölümler herkese açık."],
     ["Hesap açmam gerekiyor mu?", "Hayır. İlerlemen yalnızca kendi cihazında saklanır. Telefon değiştirirken Ayarlar’dan yedek dosyası alıp yeni cihazda geri yükleyebilirsin."],
@@ -187,7 +196,7 @@ export function buildRoot(out = r("dist/root")) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ];
   const APPS = JSON.parse(read("src/root/uygulamalar.json")).filter(a => a.repo !== cfg.repo); // kök sayfa zaten bu uygulamanın kendisi
-  const appsHtml = APPS.map(a => `<div class="card"><span class="ar" lang="ar" dir="rtl" style="color:${a.color}">${a.ar}</span><h3>${a.name}</h3><p>${a.tagline}</p><div class="btns"><a class="btn" href="/${a.slug}.html">Tanıtım</a><a class="btn primary" href="/${a.repo}/">Aç</a></div></div>`).join("\n        ");
+  const appsHtml = APPS.map(a => `<div class="card"><span class="ar" lang="ar" dir="rtl" style="color:${a.color}">${a.ar}</span><h3>${a.name}</h3><p>${a.tagline}</p><div class="btns"><a class="btn" href="/${a.slug}.html">Tanıtım</a><a class="btn primary" href="${appUrl(a)}">Aç</a></div></div>`).join("\n        ");
   const html = names(read("src/root/index.html"))
     .replace("{{APPS_HTML}}", appsHtml)
     .replace("{{FAQ_HTML}}", faqHtml).replace("{{LD_JSON}}", JSON.stringify(ld).replace(/</g, "\\u003c"))
@@ -200,7 +209,7 @@ export function buildRoot(out = r("dist/root")) {
   // Diğer uygulamalar: kök sayfada çapraz tanıtım kartları ve her biri için kısa tanıtım sayfası (src/root/uygulamalar.json)
   for (const a of APPS) {
     const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    const url = home + a.repo + "/";
+    const url = appUrl(a);
     const page = html
       .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(a.name)} · ${cfg.developer}</title>`)
       .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(a.tagline)}">`)
@@ -212,13 +221,13 @@ export function buildRoot(out = r("dist/root")) {
       <div>
         <h1><span class="ar" lang="ar" dir="rtl">${a.ar}</span>${esc(a.name)}</h1>
         <p class="lead">${esc(a.tagline)}</p>
-        <div class="btns"><a class="btn primary" href="/${a.repo}/">Tarayıcıda hemen başla</a><a class="btn" href="/">Diğer uygulamalar</a></div>
+        <div class="btns"><a class="btn primary" href="${url}">Tarayıcıda hemen başla</a><a class="btn" href="/">Diğer uygulamalar</a></div>
         <ul class="tags"><li>Reklam yok</li><li>Abonelik yok</li><li>Veri toplanmaz</li><li>Açık kaynak</li></ul>
       </div>
     </div>
     <section><h2>Neler var?</h2><div class="grid">${a.features.map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div></section>
   </main>`)
-      .replace(/<div class="links">[\s\S]*?<\/div>/, `<div class="links"><a href="/${a.repo}/">${esc(a.name)}’i aç</a><a href="/${a.repo}/privacy.html">Gizlilik</a><a href="https://github.com/${cfg.githubUser}/${a.repo}">Kaynak kodu</a><a href="/">${cfg.developer}</a></div>`);
+      .replace(/<div class="links">[\s\S]*?<\/div>/, `<div class="links"><a href="${url}">${esc(a.name)} uygulamasını aç</a><a href="${url}privacy.html">Gizlilik</a><a href="https://github.com/${cfg.githubUser}/${a.repo}">Kaynak kodu</a><a href="/">${cfg.developer}</a></div>`);
     fs.writeFileSync(path.join(out, a.slug + ".html"), page);
   }
   fs.mkdirSync(path.join(out, "img"), { recursive: true });
@@ -227,7 +236,7 @@ export function buildRoot(out = r("dist/root")) {
   // Arama motorları: kök alan adı tüm Pages sitelerini (/tilmiz/ dahil) kapsar
   const day = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(path.join(out, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${home}sitemap.xml\n`);
-  fs.writeFileSync(path.join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[[home, "1.0"], [app, "0.9"], [app + "privacy.html", "0.3"], ...APPS.map(a => [home + a.slug + ".html", "0.6"])].map(([u, p]) => `  <url><loc>${u}</loc><lastmod>${day}</lastmod><priority>${p}</priority></url>`).join("\n")}\n</urlset>\n`);
+  fs.writeFileSync(path.join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[[home, "1.0"], ...(app.startsWith(home) ? [[app, "0.9"], [app + "privacy.html", "0.3"]] : []), ...APPS.map(a => [home + a.slug + ".html", "0.6"])].map(([u, p]) => `  <url><loc>${u}</loc><lastmod>${day}</lastmod><priority>${p}</priority></url>`).join("\n")}\n</urlset>\n`);
   return out;
 }
 
@@ -235,13 +244,13 @@ export function buildRoot(out = r("dist/root")) {
 // İmza anahtarı depoda tutulmaz (signingKey.path depo dışını gösterir).
 export function buildTwa(out = r("dist/twa/twa-manifest.json")) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const host = `${cfg.githubUser}.github.io`, base = `https://${host}/${cfg.repo}/`;
+  const host = new URL(SITE).host, base = SITE;
   const [maj, min = 0, pat = 0] = pkgVersion.split(".").map(Number);
   const m = {
     packageId: cfg.packageId, host, name: cfg.name, launcherName: cfg.shortName,
     display: "standalone", orientation: "portrait", themeColor: cfg.themeColor, themeColorDark: "#10161D",
     navigationColor: cfg.themeColor, navigationColorDark: "#10161D", navigationDividerColor: cfg.themeColor, navigationDividerColorDark: "#10161D",
-    backgroundColor: "#EEF2F1", enableNotifications: true, splashScreenFadeOutDuration: 300, startUrl: `/${cfg.repo}/`,
+    backgroundColor: "#EEF2F1", enableNotifications: true, splashScreenFadeOutDuration: 300, startUrl: new URL(SITE).pathname,
     iconUrl: base + "icons/icon-512.png", maskableIconUrl: base + "icons/maskable-512.png", monochromeIconUrl: base + "icons/monochrome-192.png",
     webManifestUrl: base + "manifest.webmanifest", fallbackType: "customtabs",
     appVersion: pkgVersion, appVersionCode: maj * 10000 + min * 100 + pat,

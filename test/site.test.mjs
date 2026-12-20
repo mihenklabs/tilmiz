@@ -106,8 +106,8 @@ test("tanıtım sitesi: bağlantılar ve görseller var, yer tutucu kalmamış, 
   const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
   const cfg = JSON.parse(fs.readFileSync(path.join(root, "app.config.json"), "utf8"));
   assert.doesNotMatch(html, /\{\{[A-Z_]+\}\}|<!--\/?donate-->/);
-  assert.match(html, new RegExp(`href="/${cfg.repo}/"`));
-  assert.match(html, new RegExp(`/${cfg.repo}/privacy\.html`));
+  assert.match(html, new RegExp(`href="${cfg.siteUrl}"`));
+  assert.match(html, new RegExp(`${cfg.siteUrl}privacy\\.html`));
   for (const m of html.matchAll(/src="(img\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(dir, m[1])), "eksik görsel: " + m[1]);
   if (/^https:\/\//.test(cfg.donateUrl || "")) assert.match(html, /id="destek"/);
   else assert.doesNotMatch(html, /id="destek"|Destek ol/);
@@ -120,7 +120,14 @@ test("SEO: yapılandırılmış veri geçerli JSON, site haritası ve robots.txt
   assert.ok(rootLd[2].mainEntity.length >= 5);
   assert.equal(ldOf(path.join(root, "dist/site/index.html"))["@type"], "WebApplication");
   const sm = fs.readFileSync(path.join(root, "dist/root/sitemap.xml"), "utf8");
-  assert.match(sm, /<loc>https:\/\/[a-z]+\.github\.io\/tilmiz\/<\/loc>/);
+  assert.match(sm, /<loc>https:\/\/mihenklabs\.github\.io\/<\/loc>/);
+  assert.doesNotMatch(sm, /tilmiz-arapca/, "kök site haritası başka alan adı içermemeli");
+  const ssm = fs.readFileSync(path.join(site, "sitemap.xml"), "utf8");
+  assert.match(ssm, /<loc>https:\/\/tilmiz-arapca\.github\.io\/<\/loc>/);
+  assert.match(fs.readFileSync(path.join(site, "robots.txt"), "utf8"), /Sitemap: https:\/\/tilmiz-arapca\.github\.io\/sitemap\.xml/);
+  // uygulamanın kendi kökenindeki assetlinks yalnızca bu paketi içerir
+  const al = JSON.parse(fs.readFileSync(path.join(site, ".well-known/assetlinks.json"), "utf8"));
+  assert.deepEqual(al.map(x => x.target.package_name), ["io.github.mihenklabs.tilmiz"]);
   assert.match(fs.readFileSync(path.join(root, "dist/root/robots.txt"), "utf8"), /Sitemap: https:\/\/.+sitemap\.xml/);
   assert.ok(fs.existsSync(path.join(root, "dist/site/og.png")) && fs.existsSync(path.join(root, "dist/root/img/og.png")));
 });

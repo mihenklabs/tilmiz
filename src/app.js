@@ -65,9 +65,10 @@ const KEY = "elifba-kelime-v1";
 const DEF = () => ({ v: 1, t: 0, next: 0, p: {}, flag: {}, set: { seq: true, daily: 10, dir: "mix", auto: true, okSec: 2, badSec: 4, cjT: "mix", cjP: "basic", cjK: "form", hk: "on", lmix: true, triM: "mix", voice: "auto", vrate: 0.85, goal: 100, fx: true, rem: "auto", remT: "19:00", qS: "21:00", qE: "08:00", remStreak: true }, prio: [], cj: { r: 0, w: 0, s: {} }, sp: { r: 0, w: 0 }, log: {}, gr: {}, md: {}, ds: {}, tb: {}, place: null, cm: {}, welcomed: 0, day: { d: "", n: 0, r: 0, bonus: 0 }, streak: { last: "", c: 0 } });
 function normalize(o) { const d = DEF(); o = o && typeof o === "object" ? o : {}; return Object.assign(d, o, { set: Object.assign(d.set, o.set || {}), day: Object.assign(d.day, o.day || {}), streak: Object.assign(d.streak, o.streak || {}), p: o.p || {}, flag: o.flag || {}, prio: o.prio || [], cj: Object.assign({ r: 0, w: 0, s: {} }, o.cj || {}), sp: Object.assign({ r: 0, w: 0 }, o.sp || {}), log: o.log || {}, gr: o.gr || {}, md: o.md || {}, ds: o.ds || {}, tb: o.tb || {}, place: o.place || null, cm: o.cm || {} }); }
 let S = DEF();
-let loadErr = "";
+// freshLocal: bu kökende hiç kayıt yok (yeni adrese taşınma ya da tarayıcı verisi silinmiş): Android yedeği sorulmadan geri yüklenir
+let loadErr = "", freshLocal = true;
 try {
-  const raw = localStorage.getItem(KEY);
+  const raw = localStorage.getItem(KEY); if (raw) freshLocal = false;
   if (raw) try { S = normalize(JSON.parse(raw)); } catch (e) {
     // Okunamayan kayıt boş kayıtla ezilmez: ayrı bir anahtara taşınır, kullanıcıya söylenir (yedekten geri yüklenebilir)
     try { localStorage.setItem(KEY + "-okunamadi-" + Date.now(), raw); } catch (x) {}
@@ -353,6 +354,12 @@ function cardInfo(w) {
     <div class="en">İng. ${esc(w[3])}</div>
     ${w[5] ? `<div class="extra">${extraLabel(w)}: <span class="ar" lang="ar">${w[5]}</span></div>` : ""}${cogLine(W.indexOf(w))}${rootLine(W.indexOf(w))}`;
 }
+// Android yedeğinden geri yükleme (soruyla ya da yeni kökende kendiliğinden)
+function natRestore() {
+  if (!natBk) return;
+  S = normalize(natBk.data); natBk = null; freshLocal = false; applyCM(); applyTheme(); save(); cur = null; recent = []; hist = [];
+  toast("İlerlemen bu telefondaki yedekten geri yüklendi: " + fmt(Object.keys(S.p).length) + " kelime."); render();
+}
 function study() {
   clearTimeout(advTimer);
   if (viewing !== null) return review();
@@ -405,7 +412,7 @@ function study() {
   }
   app.innerHTML = h;
   bindPlan(); bindUnlock(); bindNudge(render);
-  const nbY = $("#nbYes"); if (nbY) nbY.onclick = () => { S = normalize(natBk.data); natBk = null; applyCM(); applyTheme(); save(); cur = null; recent = []; hist = []; toast("İlerlemen geri yüklendi: " + fmt(Object.keys(S.p).length) + " kelime."); render(); };
+  const nbY = $("#nbYes"); if (nbY) nbY.onclick = natRestore;
   const nbN = $("#nbNo"); if (nbN) nbN.onclick = () => { natBk = null; S.nbSkip = 1; save(); render(); };
   const de = $("#drillEnd"); if (de) de.onclick = () => { drillStar = 0; cur = null; study(); };
   const me = $("#moreEnd"); if (me) me.onclick = () => { more = false; retry = []; cur = pick(); study(); };

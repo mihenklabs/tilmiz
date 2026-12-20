@@ -18,13 +18,13 @@
 <meta property="og:image:width" content="1024"><meta property="og:image:height" content="500">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{{LD_JSON}}</script>
-<link rel="icon" href="/{{REPO}}/icons/icon-192.png">
+<link rel="icon" href="{{APP_URL}}icons/icon-192.png">
 <style>
-@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url(/{{REPO}}/fonts/rubik-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
-@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url(/{{REPO}}/fonts/rubik-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
-@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(/{{REPO}}/fonts/rubik-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
-@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url(/{{REPO}}/fonts/rubik-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
-@font-face{font-family:Amiri;font-weight:400;font-display:swap;src:url(/{{REPO}}/fonts/amiri-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url({{APP_URL}}fonts/rubik-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:Rubik;font-weight:400;font-display:swap;src:url({{APP_URL}}fonts/rubik-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url({{APP_URL}}fonts/rubik-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:Rubik;font-weight:700;font-display:swap;src:url({{APP_URL}}fonts/rubik-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F}
+@font-face{font-family:Amiri;font-weight:400;font-display:swap;src:url({{APP_URL}}fonts/amiri-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
 :root{--bg:#EEF2F1;--surface:#FFFFFF;--ink:#18212B;--muted:#5B6773;--line:#D5DDDB;--soft:#E2EAE8;--brand:#1F3A68;--acc:#1F7F72;--on-brand:#FFFFFF}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161D;--surface:#18212B;--ink:#E9EEF2;--muted:#9AA7B3;--line:#2A3542;--soft:#202B37;--brand:#24426F;--acc:#2A9A8A}}
 :root[data-theme="dark"]{--bg:#10161D;--surface:#18212B;--ink:#E9EEF2;--muted:#9AA7B3;--line:#2A3542;--soft:#202B37;--brand:#24426F;--acc:#2A9A8A}
@@ -80,7 +80,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px}
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="brand" href="/"><img src="/{{REPO}}/icons/icon-192.png" alt="" width="34" height="34">{{DEV_NAME}}</a>
+    <a class="brand" href="/"><img src="{{APP_URL}}icons/icon-192.png" alt="" width="34" height="34">{{DEV_NAME}}</a>
     <nav aria-label="Sayfa içi"><a href="#ozellikler">Özellikler</a><a href="#ekranlar">Ekranlar</a><a href="#ilkeler">İlkeler</a><a href="#sss">SSS</a><!--donate--><a href="#destek">Destek ol</a><!--/donate--></nav>
   </header>
 
@@ -90,7 +90,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px}
         <h1><span class="ar" lang="ar" dir="rtl">تِلْمِيذ</span>{{APP_NAME}} ile Arapça öğren</h1>
         <p class="lead">Türkçe konuşanlar için ücretsiz, reklamsız bir Arapça öğrenme uygulaması. Her gün birkaç kelime, kısa dil bilgisi dersleri ve ayet-hadis okuma pratiği.</p>
         <div class="btns">
-          <a class="btn primary" href="/{{REPO}}/">Tarayıcıda hemen başla</a>
+          <a class="btn primary" href="{{APP_URL}}">Tarayıcıda hemen başla</a>
           <a class="btn" {{PLAY_LINK}}>{{PLAY_TEXT}}</a>
         </div>
         <ul class="tags"><li>Reklam yok</li><li>Abonelik yok</li><li>Veri toplanmaz</li><li>7 yaş ve üzeri</li><li>Açık kaynak</li></ul>
@@ -127,7 +127,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px}
       <h2>İlkelerimiz</h2>
       <p class="sub">Öğrenme uygulaması öğrenmeye hizmet etmeli; dikkatini satmaya değil.</p>
       <div class="trust">
-        <div class="card"><h3>Verilerin sende kalır</h3><p>İlerlemen yalnızca cihazında saklanır. Hesap açmana gerek yok; hiçbir kişisel veri toplanmaz. <a href="/{{REPO}}/privacy.html">Gizlilik politikası</a></p></div>
+        <div class="card"><h3>Verilerin sende kalır</h3><p>İlerlemen yalnızca cihazında saklanır. Hesap açmana gerek yok; hiçbir kişisel veri toplanmaz. <a href="{{APP_URL}}privacy.html">Gizlilik politikası</a></p></div>
         <div class="card"><h3>Tamamen ücretsiz</h3><p>Reklam, abonelik ya da kilitli içerik yok. Bütün bölümler herkese açık.</p></div>
         <div class="card"><h3>Açık kaynak</h3><p>Kaynak kodu GPL-3.0 lisansıyla <a href="https://github.com/{{GITHUB_USER}}/{{REPO}}">GitHub’da</a>. Hata bulursan bildirebilir, katkı verebilirsin.</p></div>
         <div class="card"><h3>Kaynakları belli</h3><p>Kelime verileri Vikisözlük, Kur’an verisi Quranic Arabic Corpus, mealler QuranEnc ve HadeethEnc’ten; hepsi uygulamada belirtilir.</p></div>
@@ -167,7 +167,7 @@ footer .links{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px}
   </main>
 
   <footer>
-    <div class="links"><a href="/{{REPO}}/">Uygulamayı aç</a><a href="/{{REPO}}/privacy.html">Gizlilik</a><a href="https://github.com/{{GITHUB_USER}}/{{REPO}}">Kaynak kodu</a><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></div>
+    <div class="links"><a href="{{APP_URL}}">Uygulamayı aç</a><a href="{{APP_URL}}privacy.html">Gizlilik</a><a href="https://github.com/{{GITHUB_USER}}/{{REPO}}">Kaynak kodu</a><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></div>
     <div>© {{YEAR}} {{DEV_NAME}}. {{APP_NAME}} GPL-3.0-or-later lisanslıdır; veri ve metinler kendi lisanslarıyla kullanılır.</div>
   </footer>
 </div>

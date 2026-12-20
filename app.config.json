@@ -5,6 +5,7 @@
   "githubUser": "mihenklabs",
   "repo": "tilmiz",
   "packageId": "io.github.mihenklabs.tilmiz",
+  "siteUrl": "https://tilmiz-arapca.github.io/",
   "tagline": "Arapça kelime, dil bilgisi, ayet ve hadis okuma pratiği.",
   "themeColor": "#1F3A68",
   "contactEmail": "mihenklabs@gmail.com",

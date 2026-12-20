@@ -98,3 +98,18 @@ test("Android yedeği: kayıt uygulamaya gönderilir; tarayıcı verisi silinmi�
   assert.deepEqual(b.errors, []);
   b.close();
 });
+
+test("Yeni kökende ilk açılış: yerel kayıt hiç yoksa Android yedeği sormadan geri yüklenir", async () => {
+  const a = openApp({ state: due(), hash: "calis" });
+  a.ev(`window.__sent = []; natPort = { postMessage: m => window.__sent.push(m) }; natCaps = { type: "caps", backup: 1 }; natBackup(true)`);
+  await new Promise(r => setTimeout(r, 50));
+  const msg = JSON.parse(a.ev("window.__sent.find(m => /tilmiz-backup/.test(m))"));
+  a.close();
+  const b = openApp({ hash: "calis" }); // localStorage'da hiç kayıt yok
+  b.ev(`natPort = { postMessage() {} }; natBackupMsg(${JSON.stringify({ type: "backup", t: 1766000000000, data: msg.data })})`);
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(b.ev("Object.keys(S.p).length"), 40);
+  assert.equal(b.$("#nbCard"), null);
+  assert.deepEqual(b.errors, []);
+  b.close();
+});

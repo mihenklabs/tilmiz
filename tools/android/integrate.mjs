@@ -91,7 +91,7 @@ export function integrate(proj) {
   ]);
 
   // 2c) Simgeye uzun basınca kısayollar (Bubblewrap'in generateShorcutsFile görevi shortcuts.xml'i bundan üretir)
-  const site = "https://mihenklabs.github.io/tilmiz/";
+  const site = JSON.parse(fs.readFileSync(path.join(root, "app.config.json"), "utf8")).siteUrl || "https://mihenklabs.github.io/tilmiz/";
   const sc = [["Çalış", "calis"], ["Dersler", "dersler"], ["Pratik", "pratik"], ["Çeviri", "ceviri"]]
     .map(([n, h]) => `[name: '${n}', short_name: '${n}', url: '${site}#${h}', icon: 'kisayol_${h}']`).join(", ");
   patch(path.join(proj, "app/build.gradle"), [
@@ -111,9 +111,14 @@ export function integrate(proj) {
     if (!re.test(gs)) throw new Error("build.gradle: " + re + " bulunamadı");
     gs = gs.replace(re, val);
   }
+  // 2e) Adres (app.config.json siteUrl): TWA kökeni, başlangıç yolu, manifest ve kısayol adresleri; assetlinks yeni kökende olmalı
+  const SITE = cfg.siteUrl || `https://${cfg.githubUser}.github.io/${cfg.repo}/`, su = new URL(SITE);
+  const OLD = gs.match(/^\s*hostName: '([^']*)'/m), OLDL = gs.match(/^\s*launchUrl: '([^']*)'/m);
+  if (OLD && OLDL) { const oldBase = `https://${OLD[1]}${OLDL[1]}`; if (oldBase !== SITE) gs = gs.split(oldBase).join(SITE); }
+  gs = gs.replace(/^(\s*hostName: )'[^']*'/m, `$1'${su.host}'`).replace(/^(\s*launchUrl: )'[^']*'/m, `$1'${su.pathname}'`);
   fs.writeFileSync(g, gs);
   const tm = path.join(proj, "twa-manifest.json");
-  if (fs.existsSync(tm)) { const m = JSON.parse(fs.readFileSync(tm, "utf8")); Object.assign(m, { name: cfg.name, launcherName: cfg.shortName, appVersion: ver, appVersionCode: code }); fs.writeFileSync(tm, JSON.stringify(m, null, 2) + "\n"); }
+  if (fs.existsSync(tm)) { const m = JSON.parse(fs.readFileSync(tm, "utf8")); const ob = `https://${m.host}${m.startUrl}`; for (const k of ["iconUrl", "maskableIconUrl", "monochromeIconUrl", "webManifestUrl", "fullScopeUrl"]) if (typeof m[k] === "string") m[k] = m[k].split(ob).join(SITE); Object.assign(m, { name: cfg.name, launcherName: cfg.shortName, appVersion: ver, appVersionCode: code, host: su.host, startUrl: su.pathname }); fs.writeFileSync(tm, JSON.stringify(m, null, 2) + "\n"); }
 
   // 3) Google Play uygulama içi değerlendirme kitaplığı (PlanBridge.review)
   patch(path.join(proj, "app/build.gradle"), [
