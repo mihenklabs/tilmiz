@@ -58,3 +58,24 @@ test("ses paketi adresi yoksa ya da claude.ai'deyse bölüm görünmez", () => {
   assert.doesNotMatch(a.text(), /Ses paketleri/);
   a.close();
 });
+
+test("paket listesi yoksa (404), ağ hatasında ya da bozuk yanıtta bölüm gizlenir, sonsuz yükleme yok, cihaz sesi çalışır", async () => {
+  const cases = {
+    "404": async () => new Response("", { status: 404 }),
+    "ağ hatası": async () => { throw new TypeError("Failed to fetch"); },
+    "bozuk JSON": async () => new Response("<html>bulunamadı</html>", { status: 200 }),
+    "yanlış biçim": async () => new Response(JSON.stringify({ hata: 1 }), { status: 200 }),
+  };
+  for (const [name, f] of Object.entries(cases)) {
+    let calls = 0;
+    const a = openApp({ state: { v: 1, welcomed: true }, hash: "ayarlar", beforeParse: w => { env(w); w.fetch = async u => { if (/packs\.json/.test(String(u))) calls++; return f(u); }; } });
+    await tick(); a.ev("route()"); await tick(80);
+    assert.doesNotMatch(a.text(), /Ses paketleri|yükleniyor/, name);
+    assert.ok(calls <= 2, name + ": liste tekrar tekrar istenmemeli (" + calls + ")");
+    assert.equal(a.ev(`sesSpeak("مَرْحَبًا")`), false, name);
+    a.ev(`speak("مَرْحَبًا")`); await tick(400);
+    assert.ok(a.window.__tts >= 1, name + ": cihaz sesi kullanılmalı");
+    assert.deepEqual(a.errors, [], name);
+    a.close();
+  }
+});

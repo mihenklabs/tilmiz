@@ -1,6 +1,7 @@
 // ---------- Ses paketleri (isteğe bağlı indirme) ----------
 // Uygulama küçük kalsın diye kelime ve cümle sesleri ayrı paketlerde: Ayarlar → Ses paketleri.
-// Sunucuda (app.config.json sesUrl, aynı köken: <kullanıcı>.github.io/tilmiz-ses/):
+// Sunucuda (app.config.json sesUrl: mihenklabs.github.io/tilmiz-ses/). Uygulama kendi kökeninde (tilmiz-arapca.github.io) çalışır;
+// paketler başka kökenden CORS ile alınır (GitHub Pages Access-Control-Allow-Origin: * gönderir), Cache Storage'a yazılır:
 //   packs.json  [{id, title, desc, ver, size, index, parts:[...]}]
 //   <id>/index.<ver>.json  {"metin": [parça, bayt_başı, uzunluk], ...}   (metin: boşlukları tekleştirilmiş harekeli Arapça)
 //   <id>/p<n>.<ver>.bin   art arda eklenmiş Ogg Opus dosyaları (tools/tts/synth_pack.py --bundle üretir)
@@ -15,8 +16,10 @@ const sesKey = t => String(t).replace(/\s+/g, " ").trim();
 const sesUrl = p => new URL(p, SES_BASE).href;
 async function sesManifest() {
   if (sesPacks) return sesPacks;
-  try { const r = await fetch(sesUrl("packs.json"), { cache: "no-cache" }); if (r.ok) sesPacks = await r.json(); } catch (e) {}
-  if (!sesPacks) { try { const c = await caches.open(SES_CACHE); const r = await c.match(sesUrl("packs.json")); if (r) sesPacks = await r.json(); } catch (e) {} }
+  // Liste yoksa (404), ağ hatasında ya da geçersiz yanıtta bölüm gizlenir; uygulama cihazın sesiyle çalışmaya devam eder
+  const valid = j => Array.isArray(j) && j.every(p => p && typeof p.id === "string" && typeof p.index === "string" && Array.isArray(p.parts)) ? j : null;
+  try { const r = await fetch(sesUrl("packs.json"), { cache: "no-cache" }); if (r.ok) sesPacks = valid(await r.json()); } catch (e) {}
+  if (!sesPacks) { try { const c = await caches.open(SES_CACHE); const r = await c.match(sesUrl("packs.json")); if (r) sesPacks = valid(await r.json()); } catch (e) {} }
   if (!sesPacks) sesPacks = []; // liste alınamadı (sunucu yok/çevrimdışı): boş say, yeniden yükleme döngüsüne girme
   return sesPacks;
 }
