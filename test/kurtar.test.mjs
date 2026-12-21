@@ -106,3 +106,25 @@ test('Android yedeği boş kayıt oluşmuşsa da yüklenir, ders verisini ezmez'
   }finally{a.close()}
  }
 });
+
+test('Tek dokunuşla dosyasız dönüş, bozuk yanıt ve yeniden kullanım',async()=>{
+ const setup=w=>{Object.defineProperty(w,'crypto',{value:globalThis.crypto});w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder};
+ const a=openApp({url:newOrigin,beforeParse:setup});
+ const d=new JSDOM(html,{url:oldOrigin,runScripts:'dangerously',beforeParse:setup});
+ try{
+  const w=a.window;
+  w.alert=()=>{};w.confirm=()=>false;
+  const url=new URL(a.ev('recoveryURL()'));
+  const raw=JSON.stringify({v:1,p:{42:[2,0]},note:'Türkçe ع'.repeat(3000)});
+  const packet=await d.window.returnPacket(url.hash.slice(5),raw);
+  const before=w.localStorage.getItem(key);
+  await a.ev('receiveTransfer("AAAA")');
+  assert.equal(w.localStorage.getItem(key),before);
+  await a.ev('receiveTransfer("'+packet+'")');
+  assert.equal(w.localStorage.getItem(key),before);
+  const second=new URL(a.ev('recoveryURL()'));
+  const good=await d.window.returnPacket(second.hash.slice(5),raw);
+  await a.ev('receiveTransfer("'+good+'")');
+  assert.deepEqual(JSON.parse(w.localStorage.getItem(key)).p,{42:[2,0]});
+ }finally{a.close();d.window.close()}
+});

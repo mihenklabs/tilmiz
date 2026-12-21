@@ -15,6 +15,27 @@ const old=location.hostname==='mihenklabs.github.io';
 document.querySelector('#source').textContent=old?'Eski uygulama adresi':'Yeni uygulama adresi';
 const help=document.querySelector('#help');
 const target='https://tilmiz-arapca.github.io';
+async function returnPacket(secret,raw){
+ if(!raw)return "empty";
+ const bytes=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));
+ const aes=await crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["encrypt"]);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},aes,new TextEncoder().encode(raw));
+ const packet=new Uint8Array(12+encrypted.byteLength);
+ packet.set(iv);packet.set(new Uint8Array(encrypted),12);
+ let binary="";
+ for(let i=0;i<packet.length;i+=8192)binary+=String.fromCharCode(...packet.subarray(i,i+8192));
+ if(binary.length>1450000)throw Error();
+ return btoa(binary);
+}
+if(old && top===self && location.hash.startsWith("#don-")){
+ const secret=location.hash.slice(5);
+ history.replaceState(null,"",location.pathname);
+ document.querySelector('main').textContent="Eski ilerlemen aranıyor…";
+ Promise.resolve().then(()=>returnPacket(secret,localStorage.getItem(key)))
+ .then(packet=>location.replace(target+"/#geri-"+packet))
+ .catch(()=>{document.querySelector('main').textContent="Aktarım yapılamadı. Eski kayıt korunuyor. Geri dönüp tekrar dene."});
+}else{
 const peer=old && location.hash==='#kontrol' && parent!==self && parent===top ? parent :
  old && location.hash==='#aktar' && top===self ? opener : null;
 if(peer){
@@ -74,4 +95,5 @@ const other=document.createElement('a');
 other.href=old?'https://tilmiz-arapca.github.io/kurtar.html':'https://mihenklabs.github.io/tilmiz/kurtar.html';
 other.textContent=old?'Yeni adresi kontrol et':'Eski adresi kontrol et';
 help.append(other);
+}
 </script></html>

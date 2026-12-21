@@ -421,13 +421,34 @@ function seekOldRecord() {
 }
 function recoveryCard() {
   if (location.origin !== migrationHost) return "";
-  return '<section class="nudge"><b>Güncellemeden sonra ilerlemen görünmüyor mu?</b><p>Kayıt boşsa eski ilerleme otomatik yüklenir. İki kayıt varsa önce sana sorulur.</p><button class="btn" id="findOld">Eski ilerlememi geri getir</button><p id="recoverHint" hidden>Aktarım açılmazsa eski adresten yedeği indir. Ayarlar → Yedekten yükle ile geri alabilirsin. Önce yeni kaydını da sakla.</p></section>';
+  return '<section class="nudge"><b>Güncellemeden sonra ilerlemen görünmüyor mu?</b><p>Eski kaydını bu cihazda arayacağız. İki kayıt varsa önce sana soracağız.</p><button class="btn" id="findOld">Eski ilerlememi geri getir</button></section>';
+}
+const transferKey = KEY + "-return-key";
+function recoveryURL() {
+  const secret = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+  sessionStorage.setItem(transferKey, JSON.stringify({secret,time:Date.now()}));
+  return previousHost + "/tilmiz/kurtar.html?tek=1#don-" + secret;
+}
+async function receiveTransfer(fragment) {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(transferKey));
+    sessionStorage.removeItem(transferKey);
+    if (!pending || Date.now()-pending.time > 300000) throw Error();
+    if (fragment === "empty") { alert("Bu tarayıcıda eski kayıt bulunamadı. Eski ilerlemenin göründüğü Chrome profilinden dene."); return; }
+    const bytes = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw",bytes(pending.secret),"AES-GCM",false,["decrypt"]);
+    const packet = bytes(fragment);
+    const plain = await crypto.subtle.decrypt({name:"AES-GCM",iv:packet.slice(0,12)},key,packet.slice(12));
+    applyOldRecord(new TextDecoder().decode(plain),false);
+  } catch { alert("Aktarım tamamlanamadı. Eski kayıt silinmedi. Aynı tarayıcıda tekrar dene."); }
 }
 function bindRecovery() {
   const b = $("#findOld");
   if (b) b.onclick = () => {
-    $("#recoverHint").hidden = false;
     recoveryStarted = true; stopLookup();
+    if (crypto.subtle && self === top) {
+      try { location.replace(recoveryURL()); return; } catch {}
+    }
     migrationWindow = window.open(previousHost + "/tilmiz/kurtar.html#aktar", "_blank");
   };
 }
@@ -442,9 +463,12 @@ window.addEventListener("message", e => {
   stopLookup();
   if (!auto) try { e.source.postMessage({type:"tilmiz-old-received"}, previousHost); } catch {}
   migrationWindow = null;
+  applyOldRecord(e.data.raw, auto);
+});
+function applyOldRecord(raw, auto) {
   let data;
   try {
-    data = JSON.parse(e.data.raw);
+    data = JSON.parse(raw);
     if (!data || data.v !== 1 || !data.p || typeof data.p !== "object" || Array.isArray(data.p)) throw Error();
     const count = v => Object.keys(v || {}).length;
     const summary = v => count(v.p) + " kelime, " + count(v.log) + " günlük kayıt, " + count(v.gr) + " dil bilgisi kaydı";
@@ -456,7 +480,7 @@ window.addEventListener("message", e => {
     const before = localStorage.getItem(KEY);
     if (auto && (natBk || S.nbSkip || localStorage.getItem(migrationDone))) return;
     const empty = !loadErr && !natBk && unmodifiedRecord(S) && unmodifiedRecord(before === null ? null : JSON.parse(before));
-    if (auto && !empty && before === e.data.raw) return;
+    if (auto && !empty && before === raw) return;
     if (!empty && !confirm("Eski kayıt: " + summary(data) + "\nŞimdiki kayıt: " + summary(S) +
       "\nEski kayıt şimdikinin yerini alacak. Kayıtlar birleştirilmez. Şimdiki kaydın bir kopyası bu tarayıcıda saklanacak. Devam edilsin mi?")) {
       if (auto) localStorage.setItem(migrationDone, "kept");
@@ -478,7 +502,7 @@ window.addEventListener("message", e => {
   freshLocal = false; natBk = null;
   try { sessionStorage.setItem(migrationDone, "1"); } catch {}
   location.reload();
-});
+}
 
 function natRestore() {
   if (!natBk) return;
@@ -2794,5 +2818,10 @@ if (location.origin === migrationHost) {
       setTimeout(() => toast("Eski ilerlemen geri yüklendi. Gelişim ekranını kontrol et."), 500);
     }
   } catch {}
-  setTimeout(seekOldRecord, 2200);
+  if (location.hash.startsWith("#geri-") && self === top) {
+    const packet = location.hash.slice(6);
+    history.replaceState(null,"",location.pathname);
+    recoveryStarted = true;
+    receiveTransfer(packet);
+  } else setTimeout(seekOldRecord, 2200);
 }
