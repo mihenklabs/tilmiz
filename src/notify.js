@@ -236,7 +236,8 @@ function natBackupMsg(d) {
     if (o.app !== "elifba-kelime" || !data || typeof data.p !== "object" || !Object.keys(data.p).length) return;
     natBk = { t: +d.t || Date.now(), data, n: Object.keys(data.p).length };
     // Yeni kökende ilk açılış (hiç yerel kayıt yok): sormadan geri yükle (organizasyon taşıması, 19 Aralık)
-    if (freshLocal && localEmpty() && typeof natRestore === "function") { natRestore(); return; }
+    if (typeof tryEmptyAndroidRestore === "function" && tryEmptyAndroidRestore()) return;
+    if (location.origin !== migrationHost && freshLocal && localEmpty() && typeof natRestore === "function") { natRestore(); return; }
     if (localEmpty() && typeof render === "function") try { render(); } catch (e) {}
   }).catch(() => {});
   return true;

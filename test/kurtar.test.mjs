@@ -51,3 +51,58 @@ test("Boş ana sayfada kurtarma bağlantısı görünür",()=>{
  const a=openApp({url:'https://tilmiz-arapca.github.io/',hash:'calis'});
  try{assert.ok(a.$('#findOld'),a.errors.join(' '))}finally{a.close()}
 });
+const newOrigin='https://tilmiz-arapca.github.io/',oldOrigin='https://mihenklabs.github.io';
+const key='elifba-kelime-v1';
+for(const conflict of [false,true]){
+ test('Otomatik eski adres aktarımı, çakışma='+conflict,()=>{
+  const a=openApp({url:newOrigin,hash:'calis',state:conflict?{v:1,p:{},gr:{abc:1}}:undefined});
+  try{
+   const w=a.window;
+   let asked=0;
+   w.confirm=()=>{asked++;return false};
+   w.alert=()=>{};
+   a.ev('seekOldRecord()');
+   const f=a.$('iframe[hidden]');
+   assert.ok(f);
+   const before=w.localStorage.getItem(key);
+   const raw=JSON.stringify({v:1,p:{89:[2,0]}});
+   const send=origin=>w.dispatchEvent(new w.MessageEvent('message',{origin,source:f.contentWindow,data:{type:'tilmiz-old-record',raw}}));
+   send('https://example.com');
+   assert.equal(w.localStorage.getItem(key),before);
+   send(oldOrigin);
+   assert.equal(asked,conflict?1:0, a.ev('JSON.stringify(S)').slice(0,1000));
+   if(conflict) assert.equal(w.localStorage.getItem(key),before);
+   else assert.deepEqual(JSON.parse(w.localStorage.getItem(key)).p,JSON.parse(raw).p);
+   assert.ok(w.localStorage.getItem(key+'-aktarim-tamam'));
+  }finally{a.close()}
+ });
+}
+test('Eski adres veri isteğini sadece doğru uygulama penceresinden kabul eder',()=>{
+ const sent=[],peer={postMessage:(m,o)=>sent.push([m,o])};
+ const raw=JSON.stringify({v:1,p:{23:[2,0]}});
+ const dom=new JSDOM(html,{url:oldOrigin+'/tilmiz/kurtar.html#aktar',runScripts:'dangerously',beforeParse(w){
+ w.opener=peer;w.localStorage.setItem(key,raw);w.URL.createObjectURL=()=>'blob:test';
+ }});
+ const w=dom.window;
+ try{
+ const send=(origin,source)=>w.dispatchEvent(new w.MessageEvent('message',{origin,source,data:{type:'tilmiz-old-read'}}));
+ assert.equal(sent[0][0].type,'tilmiz-old-ready');
+ send('https://example.com',peer);send(newOrigin.slice(0,-1),{});
+ assert.equal(sent.length,1);
+ send(newOrigin.slice(0,-1),peer);
+ assert.equal(sent[1][0].raw,raw);assert.equal(sent[1][1],newOrigin.slice(0,-1));
+ assert.equal(w.localStorage.getItem(key),raw);
+ }finally{w.close()}
+});
+test('Android yedeği boş kayıt oluşmuşsa da yüklenir, ders verisini ezmez',async()=>{
+ for(const conflict of [false,true]){
+  const a=openApp({url:newOrigin,hash:'calis',state:{v:1,p:{},gr:conflict?{abc:1}:{}}});
+  try{
+   const msg={type:'backup',data:'j:'+JSON.stringify({app:'elifba-kelime',data:{v:1,p:{88:[3,0]}}})};
+   a.ev('natBackupMsg('+JSON.stringify(msg)+')');
+   await new Promise(r=>setTimeout(r,30));
+   assert.equal(a.ev('!!S.p[88]'),!conflict);
+   if(conflict)assert.equal(a.ev('S.gr.abc'),1);
+  }finally{a.close()}
+ }
+});

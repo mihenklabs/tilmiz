@@ -4,7 +4,7 @@
 <title>Tilmiz Arapça | İlerleme kurtarma</title>
 <style>body{max-width:38rem;margin:6vh auto;padding:1.25rem;font:17px/1.55 system-ui;color:#1f3a68;background:#f5f8fc}h1{line-height:1.2}article{padding:1rem;background:white;border-radius:14px;margin:1rem 0}a{color:#105f62}article a{display:block;background:#105f62;color:white;padding:.75rem;border-radius:8px;text-align:center;text-decoration:none}</style>
 <main><strong>Tilmiz Arapça</strong><h1>İlerleme kurtarma</h1>
-<p id="source"></p><p>Bu sayfa yalnızca bu tarayıcıdaki kayıtları okur. Kaydı değiştirmez ve sunucuya göndermez.</p>
+<p id="source"></p><p>Kayıtlar bu cihazda kalır. Uygulamadan başlatılan aktarımda eski kayıt Tilmiz Arapça’ya iletilir. Sunucuya gönderilmez.</p>
 <section id="results"></section>
 <p id="help"></p>
 <h2>Geri yükleme</h2><p>Önce eski ve yeni kayıtları ayrı dosyalarda sakla. Uygulamada yeni ilerlemen yoksa <b>Ayarlar → Yedekten yükle</b> ile eski dosyayı seç. Yükleme mevcut kaydın yerine geçer. İki kayıtta da ilerleme varsa yüklemeden önce dur.</p>
@@ -14,6 +14,26 @@ const key='elifba-kelime-v1', out=document.querySelector('#results');
 const old=location.hostname==='mihenklabs.github.io';
 document.querySelector('#source').textContent=old?'Eski uygulama adresi':'Yeni uygulama adresi';
 const help=document.querySelector('#help');
+const target='https://tilmiz-arapca.github.io';
+const peer=old && location.hash==='#kontrol' && parent!==self && parent===top ? parent :
+ old && location.hash==='#aktar' && top===self ? opener : null;
+if(peer){
+ let sent=false;
+ window.addEventListener('message',e=>{
+  if(e.origin!==target || e.source!==peer) return;
+  if(e.data?.type==='tilmiz-old-received' && sent && peer===opener){window.close();return}
+  if(e.data?.type!=='tilmiz-old-read'||sent)return;
+  try{
+   const raw=localStorage.getItem(key);
+   if(!raw)return;
+   const data=JSON.parse(raw);
+   if(data?.v!==1 || !data.p || typeof data.p!=='object' || Array.isArray(data.p))return;
+   sent=true;
+   peer.postMessage({type:'tilmiz-old-record',raw},target);
+  }catch{}
+ });
+ peer.postMessage({type:'tilmiz-old-ready'},target);
+}
 try {
  const keys=[key,...Object.keys(localStorage).filter(k=>k.startsWith(key+'-okunamadi-') || k.startsWith(key+'-aktarim-oncesi-'))];
  for(const k of keys){

@@ -370,24 +370,77 @@ function cardInfo(w) {
     ${w[5] ? `<div class="extra">${extraLabel(w)}: <span class="ar" lang="ar">${w[5]}</span></div>` : ""}${cogLine(W.indexOf(w))}${rootLine(W.indexOf(w))}`;
 }
 // Android yedeğinden geri yükleme (soruyla ya da yeni kökende kendiliğinden)
-// Eski adresteki veriyi yalnızca açık kullanıcı seçimiyle aktar.
+// Önce Android yedeğine fırsat ver. Eski adrese yalnızca uygulama içinden bağlan.
 const migrationHost = "https://tilmiz-arapca.github.io";
 const previousHost = "https://mihenklabs.github.io";
-let migrationWindow = null;
+let migrationWindow = null, recoveryFrame = null, recoveryStarted = false;
+const migrationDone = KEY + "-aktarim-tamam";
+function hasLearning(d) {
+  return !!d && (["p","log","gr","ds","md","tb","cm","flag","prio","sk"].some(k => Object.keys(d[k] || {}).length) ||
+    !!(d.next || d.place || d.streak?.c || d.day?.n || d.day?.r));
+}
+function unmodifiedRecord(d) {
+  if (!d) return true;
+  if (hasLearning(d) || d.v !== 1 || d.nbSkip) return false;
+  const defaults = DEF();
+  defaults.sk = {};
+  defaults.skv = 1;
+  defaults.day.d = d.day?.d || "";
+  return Object.keys(d).every(k => ["t","hab","tour","welcomed"].includes(k) ||
+    JSON.stringify(d[k]) === JSON.stringify(defaults[k]));
+}
+function tryEmptyAndroidRestore() {
+  if (location.origin !== migrationHost || !natBk || loadErr || saveFailed || db || !unmodifiedRecord(S)) return false;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (localStorage.getItem(migrationDone) || (raw && !unmodifiedRecord(JSON.parse(raw)))) return false;
+    if (raw) localStorage.setItem(KEY + "-aktarim-oncesi-" + Date.now(), raw);
+    stopLookup();
+    natRestore();
+    if (!saveFailed) localStorage.setItem(migrationDone, "android");
+    return true;
+  } catch { return false; }
+}
+function stopLookup() {
+  if (recoveryFrame) recoveryFrame.remove();
+  recoveryFrame = null;
+}
+function seekOldRecord() {
+  if (location.origin !== migrationHost || self !== top || recoveryStarted || loadErr || db || saveFailed) return;
+  try {
+    if (localStorage.getItem(migrationDone) || S.nbSkip || natBk || natBkBusy) return;
+    recoveryStarted = true;
+    const f = document.createElement("iframe");
+    f.hidden = true;
+    f.title = "Eski Tilmiz kaydını kontrol et";
+    f.src = previousHost + "/tilmiz/kurtar.html#kontrol";
+    recoveryFrame = f;
+    document.body.append(f);
+    setTimeout(stopLookup, 15000);
+  } catch { stopLookup(); }
+}
 function recoveryCard() {
   if (location.origin !== migrationHost) return "";
-  return '<section class="nudge"><b>Güncellemeden sonra ilerlemen görünmüyor mu?</b><p>Bu telefonda eski kaydına bak. Aktarmadan önce iki kaydı karşılaştırabilirsin.</p><button class="btn" id="findOld">Eski ilerlememi bul</button><p id="recoverHint" hidden>Aktarım açılmazsa eski adresten yedeği indir. Ayarlar → Yedekten yükle ile geri alabilirsin. Önce yeni kaydını da sakla.</p></section>';
+  return '<section class="nudge"><b>Güncellemeden sonra ilerlemen görünmüyor mu?</b><p>Kayıt boşsa eski ilerleme otomatik yüklenir. İki kayıt varsa önce sana sorulur.</p><button class="btn" id="findOld">Eski ilerlememi geri getir</button><p id="recoverHint" hidden>Aktarım açılmazsa eski adresten yedeği indir. Ayarlar → Yedekten yükle ile geri alabilirsin. Önce yeni kaydını da sakla.</p></section>';
 }
 function bindRecovery() {
   const b = $("#findOld");
   if (b) b.onclick = () => {
     $("#recoverHint").hidden = false;
+    recoveryStarted = true; stopLookup();
     migrationWindow = window.open(previousHost + "/tilmiz/kurtar.html#aktar", "_blank");
   };
 }
 window.addEventListener("message", e => {
-  if (location.origin !== migrationHost || !migrationWindow || e.source !== migrationWindow ||
-      e.origin !== previousHost || e.data?.type !== "tilmiz-old-record" || typeof e.data.raw !== "string") return;
+  if (location.origin !== migrationHost || e.origin !== previousHost || !e.source) return;
+  const auto = !!recoveryFrame && e.source === recoveryFrame.contentWindow;
+  if (!auto && e.source !== migrationWindow) return;
+  if (e.data?.type === "tilmiz-old-ready") {
+    e.source.postMessage({type:"tilmiz-old-read"}, previousHost); return;
+  }
+  if (e.data?.type !== "tilmiz-old-record" || typeof e.data.raw !== "string") return;
+  stopLookup();
+  if (!auto) try { e.source.postMessage({type:"tilmiz-old-received"}, previousHost); } catch {}
   migrationWindow = null;
   let data;
   try {
@@ -395,13 +448,20 @@ window.addEventListener("message", e => {
     if (!data || data.v !== 1 || !data.p || typeof data.p !== "object" || Array.isArray(data.p)) throw Error();
     const count = v => Object.keys(v || {}).length;
     const summary = v => count(v.p) + " kelime, " + count(v.log) + " günlük kayıt, " + count(v.gr) + " dil bilgisi kaydı";
-    if (!["p","log","gr","ds","md","tb","cm","flag","prio"].some(k => count(data[k])) && !data.next && !data.place) {
+    if (!hasLearning(data)) {
+      if (auto) return;
       alert("Eski kayıtta ilerleme doğrulanamadı. Mevcut kayıt değiştirilmedi. Eski sayfadan dosya yedeği alabilirsin."); return;
     }
-    if (saveFailed || db || natBkBusy) { alert("Kayıt işlemi sürüyor veya kaydetme sorunu var. Aktarım yapılmadı. Önce iki kaydın yedeğini indir."); return; }
+    if (saveFailed || db || natBkBusy) { if (auto) return; alert("Kayıt işlemi sürüyor veya kaydetme sorunu var. Aktarım yapılmadı. Önce iki kaydın yedeğini indir."); return; }
     const before = localStorage.getItem(KEY);
-    if (!confirm("Eski kayıt: " + summary(data) + "\nŞimdiki kayıt: " + summary(S) +
-      "\nEski kayıt şimdikinin yerini alacak. Kayıtlar birleştirilmez. Şimdiki kaydın bir kopyası bu tarayıcıda saklanacak. Devam edilsin mi?")) return;
+    if (auto && (natBk || S.nbSkip || localStorage.getItem(migrationDone))) return;
+    const empty = !loadErr && !natBk && unmodifiedRecord(S) && unmodifiedRecord(before === null ? null : JSON.parse(before));
+    if (auto && !empty && before === e.data.raw) return;
+    if (!empty && !confirm("Eski kayıt: " + summary(data) + "\nŞimdiki kayıt: " + summary(S) +
+      "\nEski kayıt şimdikinin yerini alacak. Kayıtlar birleştirilmez. Şimdiki kaydın bir kopyası bu tarayıcıda saklanacak. Devam edilsin mi?")) {
+      if (auto) localStorage.setItem(migrationDone, "kept");
+      return;
+    }
     const restored = normalize(data);
     const next = JSON.stringify(restored);
     if (localStorage.getItem(KEY) !== before) throw Error();
@@ -411,11 +471,12 @@ window.addEventListener("message", e => {
     if (localStorage.getItem(snapshot) !== current) throw Error();
     localStorage.setItem(KEY, next);
     S = restored;
+    try { localStorage.setItem(migrationDone, "restored"); } catch {}
   } catch {
     alert("Aktarım tamamlanamadı. Eski kaydın korunuyor. Eski sayfadan yedek dosyasını indir."); return;
   }
   freshLocal = false; natBk = null;
-  alert("İlerleme aktarıldı. Gelişim ekranından kontrol et.");
+  try { sessionStorage.setItem(migrationDone, "1"); } catch {}
   location.reload();
 });
 
@@ -891,6 +952,7 @@ function settings() {
   $("#setTest").onclick = () => { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); window.scrollTo(0, 0); };
   holdButton($("#reset"), 2000, () => {
     const keep = { set: S.set, cm: S.cm, flag: S.flag, tour: S.tour };
+    try { localStorage.setItem(migrationDone, "reset"); } catch {}
     S = normalize(Object.assign(DEF(), keep, { welcomed: 1 })); cur = null; recent = []; hist.length = 0; save(); applyTheme();
     if (confirm("İlerlemen sıfırlandı. Şimdi seviye tespit sınavına girmek ister misin? (İstemezsen en baştan başlarsın.)")) { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); }
     else { toast("İlerleme sıfırlandı."); location.hash = "#calis"; }
@@ -910,6 +972,7 @@ function settings() {
     const d = o && o.data ? o.data : o;
     if (!d || typeof d !== "object" || typeof d.p !== "object") { toast("Bu bir {{APP_NAME}} yedeği değil."); return; }
     if (!confirm("Yedek, bu cihazdaki ilerlemenin yerine geçecek. Devam edilsin mi?")) return;
+    try { localStorage.setItem(migrationDone, "import"); } catch {}
     S = normalize(d); applyCM(); save(); cur = null; recent = []; hist = [];
     toast("Yedek yüklendi: " + fmt(Object.keys(S.p).length) + " kelime."); settings();
   };
@@ -2724,3 +2787,12 @@ if (loadErr) setTimeout(() => toast(loadErr), 600);
 try { performance.mark("elifba-ready"); } catch (e) {}
 initSync();
 initBilling();
+if (location.origin === migrationHost) {
+  try {
+    if (sessionStorage.getItem(migrationDone)) {
+      sessionStorage.removeItem(migrationDone);
+      setTimeout(() => toast("Eski ilerlemen geri yüklendi. Gelişim ekranını kontrol et."), 500);
+    }
+  } catch {}
+  setTimeout(seekOldRecord, 2200);
+}
