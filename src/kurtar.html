@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Tilmiz Arapça | İlerleme kurtarma</title>
+<style>body{max-width:38rem;margin:6vh auto;padding:1.25rem;font:17px/1.55 system-ui;color:#1f3a68;background:#f5f8fc}h1{line-height:1.2}article{padding:1rem;background:white;border-radius:14px;margin:1rem 0}a{color:#105f62}article a{display:block;background:#105f62;color:white;padding:.75rem;border-radius:8px;text-align:center;text-decoration:none}</style>
+<main><strong>Tilmiz Arapça</strong><h1>İlerleme kurtarma</h1>
+<p id="source"></p><p>Bu sayfa yalnızca bu tarayıcıdaki kayıtları okur. Kaydı değiştirmez ve sunucuya göndermez.</p>
+<section id="results"></section>
+<p id="help"></p>
+<h2>Geri yükleme</h2><p>Önce eski ve yeni kayıtları ayrı dosyalarda sakla. Uygulamada yeni ilerlemen yoksa <b>Ayarlar → Yedekten yükle</b> ile eski dosyayı seç. Yükleme mevcut kaydın yerine geçer. İki kayıtta da ilerleme varsa yüklemeden önce dur.</p>
+<p>Uygulamayı kaldırma. Tarayıcı verilerini temizleme. Yedek dosyanı başkalarıyla paylaşma.</p></main>
+<script>
+const key='elifba-kelime-v1', out=document.querySelector('#results');
+const old=location.hostname==='mihenklabs.github.io';
+document.querySelector('#source').textContent=old?'Eski uygulama adresi':'Yeni uygulama adresi';
+const help=document.querySelector('#help');
+try {
+ const keys=[key,...Object.keys(localStorage).filter(k=>k.startsWith(key+'-okunamadi-') || k.startsWith(key+'-aktarim-oncesi-'))];
+ for(const k of keys){
+  const raw=localStorage.getItem(k);
+  if(!raw) continue;
+  const card=document.createElement('article'),link=document.createElement('a');
+  let valid=false, body=raw;
+  card.textContent=k===key?'Ana kayıt':k.startsWith(key+'-aktarim-oncesi-')?'Aktarım öncesi kopya':'Ayrı saklanan kayıt';
+  try{
+   const data=JSON.parse(raw);
+   if(data?.p && typeof data.p==='object' && !Array.isArray(data.p)){
+    valid=true;
+    card.textContent+=' · '+Object.keys(data.p).length+' kelime · '+Object.keys(data.log||{}).length+' günlük kayıt';
+    body=JSON.stringify({app:'elifba-kelime',v:1,date:new Date().toISOString().slice(0,10),data});
+   }
+  }catch{}
+  if(!valid) card.textContent+=' · Okunamadı. Bu dosyayı doğrudan yükleme.';
+  link.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+  link.download='tilmiz-'+(old?'eski':'yeni')+'-'+Date.now()+'-'+out.childElementCount+(valid?'.json':'.txt');
+  link.textContent=valid?'Yedeği indir':'Ham kopyayı sakla';
+  if(old && valid && k===key && location.hash==='#aktar' && window.opener && window.top===window.self){
+   const send=document.createElement('button');
+   send.textContent='Uygulamaya aktar';
+   send.style.cssText='font:inherit;padding:.8rem;width:100%;margin:1rem 0';
+   send.onclick=()=>{
+    if(window.opener && !window.opener.closed){
+     window.opener.postMessage({type:'tilmiz-old-record',raw},'https://tilmiz-arapca.github.io');
+     window.close();
+    }else help.textContent='Uygulama bağlantısı kesildi. Yedeği indir.';
+   };
+   card.append(send);
+  }
+  card.append(link);out.append(card);
+ }
+ if(!out.childElementCount)help.textContent='Burada kayıt bulunamadı. Eski telefonunda, uygulamayı kullandığın tarayıcı ve profilde normal sekmede dene. ';
+}catch{help.textContent='Tarayıcı depolamasına erişilemedi. Normal sekmede tekrar dene. '}
+const other=document.createElement('a');
+other.href=old?'https://tilmiz-arapca.github.io/kurtar.html':'https://mihenklabs.github.io/tilmiz/kurtar.html';
+other.textContent=old?'Yeni adresi kontrol et':'Eski adresi kontrol et';
+help.append(other);
+</script></html>

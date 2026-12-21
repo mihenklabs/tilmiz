@@ -141,6 +141,7 @@ ${preload}`;
   if (fontCss) tpl = tpl.replace(/<link rel="preconnect"[^\n]*\n/g, "").replace(/<link href="https:\/\/fonts\.googleapis\.com[^\n]*\n/, "");
   const head = pwaHead + `<style>\n${fontCss}${p.css}</style>\n`;
   emit("index.html", names(fill(tpl, head, boot)));
+  emit("kurtar.html", read("src/kurtar.html"));
 
   const version = hash(files.slice().sort().map(f => f + ":" + hash(fs.readFileSync(path.join(out, f)))).join("|"));
   const core = ["./", ...files.filter(f => !f.startsWith(".well-known") && !f.startsWith("ceviri/") && !/\.(md)$/.test(f) && !["robots.txt", "sitemap.xml"].includes(f) && f !== "LICENSE" && f !== ".nojekyll")];

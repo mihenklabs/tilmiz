@@ -370,6 +370,55 @@ function cardInfo(w) {
     ${w[5] ? `<div class="extra">${extraLabel(w)}: <span class="ar" lang="ar">${w[5]}</span></div>` : ""}${cogLine(W.indexOf(w))}${rootLine(W.indexOf(w))}`;
 }
 // Android yedeğinden geri yükleme (soruyla ya da yeni kökende kendiliğinden)
+// Eski adresteki veriyi yalnızca açık kullanıcı seçimiyle aktar.
+const migrationHost = "https://tilmiz-arapca.github.io";
+const previousHost = "https://mihenklabs.github.io";
+let migrationWindow = null;
+function recoveryCard() {
+  if (location.origin !== migrationHost) return "";
+  return '<section class="nudge"><b>Güncellemeden sonra ilerlemen görünmüyor mu?</b><p>Bu telefonda eski kaydına bak. Aktarmadan önce iki kaydı karşılaştırabilirsin.</p><button class="btn" id="findOld">Eski ilerlememi bul</button><p id="recoverHint" hidden>Aktarım açılmazsa eski adresten yedeği indir. Ayarlar → Yedekten yükle ile geri alabilirsin. Önce yeni kaydını da sakla.</p></section>';
+}
+function bindRecovery() {
+  const b = $("#findOld");
+  if (b) b.onclick = () => {
+    $("#recoverHint").hidden = false;
+    migrationWindow = window.open(previousHost + "/tilmiz/kurtar.html#aktar", "_blank");
+  };
+}
+window.addEventListener("message", e => {
+  if (location.origin !== migrationHost || !migrationWindow || e.source !== migrationWindow ||
+      e.origin !== previousHost || e.data?.type !== "tilmiz-old-record" || typeof e.data.raw !== "string") return;
+  migrationWindow = null;
+  let data;
+  try {
+    data = JSON.parse(e.data.raw);
+    if (!data || data.v !== 1 || !data.p || typeof data.p !== "object" || Array.isArray(data.p)) throw Error();
+    const count = v => Object.keys(v || {}).length;
+    const summary = v => count(v.p) + " kelime, " + count(v.log) + " günlük kayıt, " + count(v.gr) + " dil bilgisi kaydı";
+    if (!["p","log","gr","ds","md","tb","cm","flag","prio"].some(k => count(data[k])) && !data.next && !data.place) {
+      alert("Eski kayıtta ilerleme doğrulanamadı. Mevcut kayıt değiştirilmedi. Eski sayfadan dosya yedeği alabilirsin."); return;
+    }
+    if (saveFailed || db || natBkBusy) { alert("Kayıt işlemi sürüyor veya kaydetme sorunu var. Aktarım yapılmadı. Önce iki kaydın yedeğini indir."); return; }
+    const before = localStorage.getItem(KEY);
+    if (!confirm("Eski kayıt: " + summary(data) + "\nŞimdiki kayıt: " + summary(S) +
+      "\nEski kayıt şimdikinin yerini alacak. Kayıtlar birleştirilmez. Şimdiki kaydın bir kopyası bu tarayıcıda saklanacak. Devam edilsin mi?")) return;
+    const restored = normalize(data);
+    const next = JSON.stringify(restored);
+    if (localStorage.getItem(KEY) !== before) throw Error();
+    const snapshot = KEY + "-aktarim-oncesi-" + Date.now();
+    const current = before || JSON.stringify(S);
+    localStorage.setItem(snapshot, current);
+    if (localStorage.getItem(snapshot) !== current) throw Error();
+    localStorage.setItem(KEY, next);
+    S = restored;
+  } catch {
+    alert("Aktarım tamamlanamadı. Eski kaydın korunuyor. Eski sayfadan yedek dosyasını indir."); return;
+  }
+  freshLocal = false; natBk = null;
+  alert("İlerleme aktarıldı. Gelişim ekranından kontrol et.");
+  location.reload();
+});
+
 function natRestore() {
   if (!natBk) return;
   S = normalize(natBk.data); natBk = null; freshLocal = false; applyCM(); applyTheme(); save(); cur = null; recent = []; hist = [];
@@ -380,7 +429,7 @@ function study() {
   if (viewing !== null) return review();
   if (!cur) cur = pick();
   const fresh = !S.welcomed && !Object.keys(S.p).length;
-  let h = header() + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (natRestoreOn() ? `<section class="nudge" id="nbCard"><b>💾 Bu telefonda önceki ilerlemen bulundu</b><p>Tarayıcı verisi silinmiş görünüyor; uygulama ${esc(new Date(natBk.t).toLocaleDateString("tr-TR"))} tarihli bir yedek sakladı (${fmt(natBk.n)} kelime). Geri yüklensin mi?</p><div class="row"><button class="btn primary" id="nbYes">Geri yükle</button><button class="btn" id="nbNo">Hayır, baştan başla</button></div></section>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
+  let h = header() + (localEmpty() ? recoveryCard() : "") + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (natRestoreOn() ? `<section class="nudge" id="nbCard"><b>💾 Bu telefonda önceki ilerlemen bulundu</b><p>Tarayıcı verisi silinmiş görünüyor; uygulama ${esc(new Date(natBk.t).toLocaleDateString("tr-TR"))} tarihli bir yedek sakladı (${fmt(natBk.n)} kelime). Geri yüklensin mi?</p><div class="row"><button class="btn primary" id="nbYes">Geri yükle</button><button class="btn" id="nbNo">Hayır, baştan başla</button></div></section>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
   if (cur.type === "intro") {
     const w = W[cur.id];
     h += `<section class="tile card">
@@ -427,6 +476,7 @@ function study() {
   }
   app.innerHTML = h;
   bindPlan(); bindUnlock(); bindNudge(render);
+  bindRecovery();
   const nbY = $("#nbYes"); if (nbY) nbY.onclick = natRestore;
   const nbN = $("#nbNo"); if (nbN) nbN.onclick = () => { natBk = null; S.nbSkip = 1; save(); render(); };
   const de = $("#drillEnd"); if (de) de.onclick = () => { drillStar = 0; cur = null; study(); };
@@ -803,7 +853,7 @@ function settings() {
     <div class="row"><button class="btn" id="setTest">Sınava gir</button></div></div>
   <div class="set" id="setSeq"><h3>Dil bilgisi derslerinin kilidi</h3><p>Açıkken dersler önerilen sırayla açılır: bir derse başlayınca sıradaki açılır, tekrarı gelen ders varsa önce o istenir. Kilitli bir derse dokunup tek tek de açabilirsin. Kapalıyken bütün dersler açıktır.</p>
     <div class="pills">${pill("seq", true, "Sırayla aç")}${pill("seq", false, "Hepsi açık")}</div></div>
-  <div class="set"><h3>Yedekle ve geri yükle</h3><p>İlerlemenin bir kopyasını al. Telefon değiştirdiğinde ya da uygulamayı yeniden yüklediğinde bu yedekle kaldığın yerden devam edersin.${typeof natPortOn === "function" && natPortOn() ? " Play uygulaması ilerlemenin bir kopyasını ayrıca kendi içinde saklar; tarayıcı verisi silinirse açılışta geri yüklemeyi önerir." : ""}</p><p class="note mut">Kayıt boyutu: ${fmt(Math.ceil(saveSize() / 1024))} KB (bu sitedeki bütün Tilmiz uygulamaları: ${fmt(Math.ceil(originSize() / 1024))} KB).</p>
+  ${recoveryCard()}<div class="set"><h3>Yedekle ve geri yükle</h3><p>İlerlemenin bir kopyasını al. Telefon değiştirdiğinde ya da uygulamayı yeniden yüklediğinde bu yedekle kaldığın yerden devam edersin.${typeof natPortOn === "function" && natPortOn() ? " Play uygulaması ilerlemenin bir kopyasını ayrıca kendi içinde saklar; tarayıcı verisi silinirse açılışta geri yüklemeyi önerir." : ""}</p><p class="note mut">Kayıt boyutu: ${fmt(Math.ceil(saveSize() / 1024))} KB (bu sitedeki bütün Tilmiz uygulamaları: ${fmt(Math.ceil(originSize() / 1024))} KB).</p>
     <div class="row"><button class="btn" id="bkSave">${IN_CLAUDE ? "Yedeği kopyala" : "Yedek dosyası indir"}</button><button class="btn" id="bkLoad">Yedekten yükle</button></div>
     <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
     <details class="bkp"><summary>Metin olarak yapıştırıp yükle</summary><textarea id="bkText" rows="3" placeholder="Yedek metnini buraya yapıştır" aria-label="Yedek metni"></textarea><div class="row"><button class="btn sm" id="bkApply">Yapıştırılanı yükle</button></div></details></div>
@@ -845,6 +895,7 @@ function settings() {
     if (confirm("İlerlemen sıfırlandı. Şimdi seviye tespit sınavına girmek ister misin? (İstemezsen en baştan başlarsın.)")) { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); }
     else { toast("İlerleme sıfırlandı."); location.hash = "#calis"; }
   });
+  bindRecovery();
   $("#bkSave").onclick = () => {
     const txt = JSON.stringify({ app: "elifba-kelime", v: 1, date: dayStr(), data: S });
     if (!IN_CLAUDE) {
