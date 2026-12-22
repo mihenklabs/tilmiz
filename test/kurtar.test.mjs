@@ -128,3 +128,31 @@ test('Tek dokunuşla dosyasız dönüş, bozuk yanıt ve yeniden kullanım',asyn
   assert.deepEqual(JSON.parse(w.localStorage.getItem(key)).p,{42:[2,0]});
  }finally{a.close();d.window.close()}
 });
+
+for(const mode of ["newTab","hashchange"]){
+ test("Android dönüşü " + mode + " oturum verisi olmadan kaydı geri alır", async()=>{
+  const setup=w=>{Object.defineProperty(w,"crypto",{value:globalThis.crypto});w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder};
+  const start=openApp({url:newOrigin,beforeParse:setup});
+  const old=new JSDOM(html,{url:oldOrigin,runScripts:"dangerously",beforeParse:setup});
+  let dest;
+  try {
+   const url=new URL(start.ev("recoveryURL()"));
+   const pending=start.window.localStorage.getItem(key+"-return-key");
+   assert.ok(pending);
+   const raw=JSON.stringify({v:1,p:{42:[3,1]},log:{today:1}});
+   const packet=await old.window.returnPacket(url.hash.slice(5),raw);
+   const errors=[];
+   dest=openApp({url:newOrigin,hash:mode==="newTab"?"geri-"+packet:"calis",beforeParse(w){
+    setup(w);w.alert=m=>errors.push(m);w.confirm=()=>false;
+    w.localStorage.setItem(key+"-return-key",pending);
+   }});
+   if(mode==="hashchange")dest.window.location.hash="geri-"+packet;
+   const store=dest.window.localStorage;
+   for(let i=0;i<100 && !store.getItem(key+"-aktarim-tamam") && !errors.length;i++)await new Promise(r=>setTimeout(r,10));
+   assert.deepEqual(errors,[]);
+   assert.equal(dest.window.location.hash,"");
+   assert.equal(store.getItem(key+"-return-key"),null);
+   assert.deepEqual(JSON.parse(store.getItem(key)).p,{42:[3,1]});
+  }finally{start.close();old.window.close();dest?.close()}
+ });
+}

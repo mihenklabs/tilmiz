@@ -426,21 +426,24 @@ function recoveryCard() {
 const transferKey = KEY + "-return-key";
 function recoveryURL() {
   const secret = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
-  sessionStorage.setItem(transferKey, JSON.stringify({secret,time:Date.now()}));
-  return previousHost + "/tilmiz/kurtar.html?tek=1#don-" + secret;
+  localStorage.setItem(transferKey, JSON.stringify({secret,time:Date.now()}));
+  return previousHost + "/tilmiz/kurtar.html?tek=2#don-" + secret;
 }
 async function receiveTransfer(fragment) {
   try {
-    const pending = JSON.parse(sessionStorage.getItem(transferKey));
-    sessionStorage.removeItem(transferKey);
-    if (!pending || Date.now()-pending.time > 300000) throw Error();
+    const pending = JSON.parse(localStorage.getItem(transferKey));
+    if (!pending || Date.now()-pending.time > 300000) {
+      localStorage.removeItem(transferKey);
+      alert("Aktarım oturumu bulunamadı veya süresi doldu (A1). Geri getir düğmesine yeniden bas. Eski kayıt korunuyor."); return;
+    }
+    localStorage.removeItem(transferKey);
     if (fragment === "empty") { alert("Bu tarayıcıda eski kayıt bulunamadı. Eski ilerlemenin göründüğü Chrome profilinden dene."); return; }
     const bytes = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
     const key = await crypto.subtle.importKey("raw",bytes(pending.secret),"AES-GCM",false,["decrypt"]);
-    const packet = bytes(fragment);
+    const packet = bytes(decodeURIComponent(fragment).replace(/-/g,"+").replace(/_/g,"/"));
     const plain = await crypto.subtle.decrypt({name:"AES-GCM",iv:packet.slice(0,12)},key,packet.slice(12));
     applyOldRecord(new TextDecoder().decode(plain),false);
-  } catch { alert("Aktarım tamamlanamadı. Eski kayıt silinmedi. Aynı tarayıcıda tekrar dene."); }
+  } catch { alert("Aktarım verisi doğrulanamadı (A2). Eski kayıt korunuyor."); }
 }
 function bindRecovery() {
   const b = $("#findOld");
@@ -497,7 +500,7 @@ function applyOldRecord(raw, auto) {
     S = restored;
     try { localStorage.setItem(migrationDone, "restored"); } catch {}
   } catch {
-    alert("Aktarım tamamlanamadı. Eski kaydın korunuyor. Eski sayfadan yedek dosyasını indir."); return;
+    alert("Kayıt okunamadı veya cihazda saklanamadı (A3). Eski kayıt korunuyor."); return;
   }
   freshLocal = false; natBk = null;
   try { sessionStorage.setItem(migrationDone, "1"); } catch {}
@@ -2762,7 +2765,16 @@ function route(keep) {
   if (view === "calis" && cur && cur.type === "done") cur = null;
   render(); if (!keep) window.scrollTo(0, 0);
 }
-addEventListener("hashchange", () => route());
+function handleTransferReturn() {
+  if (location.origin !== migrationHost || self !== top || !location.hash.startsWith("#geri-")) return false;
+  const packet = location.hash.slice(6);
+  history.replaceState(null,"",location.pathname);
+  recoveryStarted = true;
+  stopLookup();
+  receiveTransfer(packet);
+  return true;
+}
+addEventListener("hashchange", () => { if (!handleTransferReturn()) route(); });
 // Üst düğmeler (🔍 sözlük, ⚙ ayarlar), Gelişim alt sekmeleri ve geri etiketleri: her ekran çiziminden sonra
 let decorating = false;
 function decorate() {
@@ -2818,10 +2830,16 @@ if (location.origin === migrationHost) {
       setTimeout(() => toast("Eski ilerlemen geri yüklendi. Gelişim ekranını kontrol et."), 500);
     }
   } catch {}
-  if (location.hash.startsWith("#geri-") && self === top) {
-    const packet = location.hash.slice(6);
-    history.replaceState(null,"",location.pathname);
-    recoveryStarted = true;
-    receiveTransfer(packet);
-  } else setTimeout(seekOldRecord, 2200);
+  if (!handleTransferReturn()) setTimeout(seekOldRecord, 2200);
+  const clearExpiredTransfer = () => {
+    try {
+      const pending = JSON.parse(localStorage.getItem(transferKey));
+      if (pending && Date.now()-pending.time >= 300000) localStorage.removeItem(transferKey);
+    } catch {}
+  };
+  clearExpiredTransfer();
+  addEventListener("pageshow", clearExpiredTransfer);
+  addEventListener("storage", e => {
+    if (e.key === migrationDone && e.newValue === "restored" && recoveryStarted && !hasLearning(S)) location.reload();
+  });
 }

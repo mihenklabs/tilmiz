@@ -26,7 +26,8 @@ async function returnPacket(secret,raw){
  let binary="";
  for(let i=0;i<packet.length;i+=8192)binary+=String.fromCharCode(...packet.subarray(i,i+8192));
  if(binary.length>1450000)throw Error();
- return btoa(binary);
+ if(location.search==="?tek=1")return btoa(binary);
+ return btoa(binary).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 }
 if(old && top===self && location.hash.startsWith("#don-")){
  const secret=location.hash.slice(5);
