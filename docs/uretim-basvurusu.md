@@ -1,56 +1,58 @@
 # Üretime erişim başvurusu – TASLAK (Tilmiz – Arapça Öğren)
 
-Play Console → Kontrol paneli → “Üretime erişim başvurusu” formu için cevap taslağı. Formu kullanıcı doldurur ve gönderir.
-Köşeli parantezli yerleri (`[…]`) kullanıcı kendi bilgisiyle düzeltmeli; burada tahmin yazılmadı.
-Depo herkese açık olduğu için testçi adresleri bu dosyada yok (yalnızca Play Console listesinde).
+Play Console → Kontrol paneli → “Üretime erişim başvurusu” formu için cevap taslağı. Son güncelleme: 24 Aralık 2026.
+Formu kullanıcı onaylar. **`[DOLDUR: …]` yerleri test bittikten sonra gerçek bilgiyle doldurulur; tahminle doldurulmaz.**
+Depo herkese açık: testçi adları ve adresleri buraya yazılmaz.
 
-## Test geçmişi (gerçek tarihler)
-- 28 Kasım 2026: kapalı test (Alpha) onaylandı; ülkeler Türkiye ve Birleşik Krallık.
-- 1 Aralık 2026: “en az 12 test kullanıcısı” şartı tamamlandı, 14 günlük süre başladı (en erken başvuru ~15 Aralık).
-- Testçi listesi: 17 kişi (“Tilmiz testçileri”; 11 Aralık'ta 2 kişi eklendi).
-- Test boyunca site üzerinden 40'tan fazla güncelleme yayınlandı (uygulama TWA olduğu için testçilere yeni paket gerekmeden ulaştı); 17 Aralık'ta 1.0.1 (10001) paketi dahili teste yüklendi.
+## Durum
+- **İlk başvuru (17 Aralık 2026) reddedildi:** testçi katılımı yetersizdi. Testçiler uygulamayı neredeyse hiç açmamıştı.
+- **Yeni başvuru:** en erken 1 Ocak 2027. Kesin tarih, Play Console'da görünen “en az 12 testçi, kesintisiz 14 gün” sayacına bağlıdır: `[DOLDUR: sayacın başlangıç ve bitiş tarihi]`.
+- **Sürüm:** 1.0.3 (10003), adres `tilmiz-arapca.github.io`. `[DOLDUR: 1.0.3'ün kapalı testte yayına girdiği tarih]`
 
-## Formdaki sorular ve önerilen cevaplar
+## İlk teste göre ne değişti (kayıtlı olanlar)
+Aşağıdakiler ekibin kendi denemelerinden ve bağımsız denetimden çıktı. **Testçi geri bildirimi diye yazılmamalı**; hangisini bir testçinin söylediğini yalnızca kullanıcı bilir.
+- Hatırlatma saati çalışma alışkanlığından öğreniliyor (15 Aralık).
+- Kendi eğittiğimiz ses modeli bırakıldı; kelime (11.653) ve cümle (5.300) ses paketleri geldi, ayetlerde hâfız okuyuşu eklendi (15–20 Aralık).
+- “Bilmiyorum”dan sonra “Önceki kart” çalışmıyordu, düzeltildi (19 Aralık).
+- İlerleme kaybına karşı: okunamayan kayıt silinmiyor, kaydedilemezse uyarı çıkıyor, Android uygulaması yedek tutuyor (1.0.2, 20 Aralık); eski adresteki ilerleme geri getirilebiliyor (21–22 Aralık).
+- Kelime sorularında doğru sayılabilecek yanlış şıklar elendi; beş kelime hatası düzeltildi (20–24 Aralık).
+- Ana ekran widget'ı, simge kısayolları, temalı simge, yeni mağaza görselleri (1.0.1, 17 Aralık).
+
+## Formdaki sorular ve cevaplar
 
 **Testçileri nasıl buldunuz?**
-Kişisel çevremizden: [aile, arkadaşlar, okul/iş çevresi – kullanıcı netleştirsin]. Testçi takas siteleri incelendi ama kullanılmadı.
+[DOLDUR: yeni testçiler nereden bulundu? Test-takas uygulaması ya da ücretli hizmet kullanıldıysa açıkça yaz.]
 
 **Testçi bulmak ne kadar kolaydı?**
-[Kolay / orta / zor – kullanıcı seçsin]. 12 kişiye ulaşmak birkaç gün sürdü; sonra iki kişi daha eklendi.
+[DOLDUR: kolay / orta / zor ve tek cümle neden.]
 
-**Testçiler uygulamayı nasıl kullandı (katılım)?**
-Testçiler uygulamayı günlük kelime çalışması, dil bilgisi dersleri ve ayet-hadis okuma için kullandı. Katılım: [Play Console'daki etkin testçi sayısı ve kullanıcının gözlemi]. Uygulama veri toplamadığı için kullanım istatistiğimiz yok; yalnızca Play'in kendi sayıları var.
+**Testçiler uygulamayı nasıl kullandı, gerçek kullanıcılar gibi mi?**
+[DOLDUR: Play Console'daki katılan ve etkin testçi sayısı; testçilerin gerçekten kullandığı bölümler.] Uygulamada analiz yazılımı olmadığı için kendi kullanım istatistiğimiz yok; sayılar yalnızca Play Console'dan gelir.
 
 **Aldığınız geri bildirimler ve özeti**
-Geri bildirimler doğrudan mesajla ve uygulama içindeki isimsiz “Bize ulaşın” formuyla geldi. Başlıcaları:
-- Play'den kurulan uygulamada adres çubuğu görünüyordu → Digital Asset Links düzeltildi (29 Kasım).
-- Telefonda yazı büyütülünce takvim ve menü taşıyordu → düzeltildi (30 Kasım); sonra bütün ekranlar için otomatik taşma/dokunma/renk testi eklendi (13 Aralık).
-- Ekran düzeni karışık bulundu → 4 sekmeli yeni düzen, daha sade plan, yıldızlı tekrar (30 Kasım–5 Aralık).
-- Hatırlatmalar uygun olmayan saatte (öğlen) geliyordu → hatırlatma saati kullanıcının alışkanlığından öğreniliyor (15 Aralık).
-- Kendi eğittiğimiz Arapça ses modeli kötü bulundu → ses paketi yayından kaldırıldı; cihaz sesi kullanılıyor. Ayetlerde hâfız kaydı eklendi (15 Aralık).
-- İstekler: ana ekran widget'ı ve simge kısayolları (1.0.1'de), değerlendirme ve bildirim izni hatırlatması (10 Aralık).
-- Bir testçinin Samsung Galaxy A35 telefonunda uygulama açılışta bir hata uyarısıyla kapanıyordu. Sorunun telefondaki Chrome'dan kaynaklandığı anlaşıldı; uygulamanın hatası değil (Android 15/16 emülatörlerinde tekrarlanmadı, Play vitals'ta kilitlenme kaydı yok).
+[DOLDUR: bu testte testçilerin söyledikleri. Kaynağı da yaz: mesaj, Play'in özel geri bildirimi ya da “Bize ulaşın” formu. Geri bildirim yoksa bunu açıkça yaz.]
 
-**Yaptığınız değişiklikler**
-Yukarıdaki düzeltmelere ek olarak: çevrimdışı çeviri paketi, sözlük, pekiştirme (yıldızlı tekrar) sistemi, ana ekran widget'ı, simge kısayolları, uyarlanabilir ve temalı simge, yeni mağaza görselleri, uygulama içi değerlendirme.
+**Geri bildirime göre yaptığınız değişiklikler**
+[DOLDUR: yukarıdaki geri bildirimlerle eşleşen düzeltmeler, tarihleriyle.]
 
 **Hedef kitle**
-Arapça öğrenmek isteyen Türkçe konuşanlar: Kur'an Arapçasını anlamak isteyenler, öğrenciler, yetişkinler; 7 yaş ve üzeri (Aileler Politikası). Ücretsiz, reklamsız, hesap gerektirmez, veri toplamaz.
+Arapça öğrenmek isteyen Türkçe konuşanlar: Kur'an Arapçasını anlamak isteyenler, öğrenciler, yetişkinler; 7 yaş ve üzeri. Ücretsiz, reklamsız, hesap gerektirmez.
 
 **Uygulamanın değeri**
-Türkçe için ücretsiz ve reklamsız kapsamlı bir Arapça uygulaması az. 11.700'den fazla elle kontrol edilmiş kelime, aralıklı tekrar, A1–C2 26 dil bilgisi dersi, 70 ayet ve hadis kelime kelime, internetsiz çalışma.
+Türkçe açıklamalı, ücretsiz ve reklamsız Arapça: aralıklı tekrarla 11.000'den fazla kelime, A1–C2 26 dil bilgisi dersi, 70 ayet ve hadis kelime kelime, 40 günlük diyalog, internetsiz çalışma.
 
 **İlk yıl beklenen kurulum sayısı**
-[Kullanıcı karar versin; dürüst bir tahmin: 1.000–10.000.] Reklam bütçesi yok; tanıtım ağızdan ağıza, web sitesi ve arama motorları üzerinden.
+[DOLDUR: kullanıcı karar verir.] Reklam bütçesi yok; tanıtım web sitesi, arama motorları ve kişisel tavsiye ile.
 
 **Üretime hazır olduğunu nereden biliyorsunuz?**
-- 14 günlük kapalı testte testçilerin bildirdiği sorunlar düzeltildi; Samsung A35 açılış sorunu telefondaki Chrome kaynaklıydı.
-- Her değişiklik 102 otomatik testten ve 192 ekranlık gerçek tarayıcı testinden (taşma, büyük yazı, dokunma alanı, renk karşıtlığı) geçmeden yayınlanmıyor.
-- Play vitals'ta kilitlenme ve ANR kaydı yok.
-- Uygulama gerçek cihazlarda ve Android emülatörlerinde (Android 15, 16) denendi.
+- Her değişiklik otomatik testlerden geçiyor; ayrıca 192 ekran gerçek tarayıcıda taşma, büyük yazı, dokunma alanı ve renk karşıtlığı için denetleniyor.
+- İmzalı 1.0.2 → 1.0.3 geçişi Android 16 emülatöründe denendi: ilerleme yeni adreste geri geldi (20 Aralık).
+- [DOLDUR: başvuru günü Play vitals'taki kilitlenme ve ANR durumu]
+- [DOLDUR: 1.0.3'ün denendiği gerçek telefonlar]
+- [DOLDUR: test sonunda açık kalan sorunlar]
 
-## Kullanıcının adımları (sırayla)
-1. **Başvuru:** ✔ yapıldı (17 Aralık 2026).
-2. **1.0.1'i kapalı teste yükle:** 1.0.1 (10001) Play kitaplığında hazır (17 Aralık'ta dahili teste yüklendi). Kapalı test kanalına almak kullanıcı onayıyla yapılır.
-3. **Mağaza girişini güncelle:** ad “Tilmiz – Arapça Öğren”, `store/` klasöründeki yeni simge, öne çıkan görsel ve 6 ekran görüntüsü (`npm run assets` yeniden üretir), `docs/magaza-metinleri.md` metni.
-4. **Onay gelince:** üretim sürümü 1.0.1 ile oluşturulur; yayınlama kullanıcı onayıyla.
+## Sıra
+1. 1.0.3 kapalı testte yayında, testçi listesi bağlı, en az 12 testçi katılmış olmalı.
+2. Testçiler 14 gün boyunca uygulamayı gerçekten kullanmalı; geri bildirimler geldikçe buraya tarihiyle yazılmalı.
+3. Mağaza metni, gizlilik adresi (`https://tilmiz-arapca.github.io/privacy.html`) ve veri güvenliği beyanı bugünkü davranışla karşılaştırılmalı.
+4. Kalan `[DOLDUR]` yerleri doldurulup başvuru kullanıcı onayıyla gönderilir. Onay gelince üretim sürümü yine kullanıcı onayıyla çıkar.

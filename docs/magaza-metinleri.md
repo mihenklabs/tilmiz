@@ -27,6 +27,7 @@ PRATİK
 • 70 ayet ve hadis kelime kelime anlamlarıyla; mealler QuranEnc ve HadeethEnc kaynaklı.
 • Ayetleri bir hâfızın sesinden dinle (isteğe bağlı, internetsiz çalışan ses paketi).
 • 40 günlük diyalog, telaffuz dersleri ve sesli pratik.
+• Kelime ve cümleler için isteğe bağlı ses paketleri (yapay zekâyla seslendirildi), internetsiz çalışır.
 • Çeviri ekranı: Arapça, Türkçe ve İngilizce arasında kelime kelime sözlük; istersen internetsiz cümle çevirisi paketi.
 
 GELİŞİM
@@ -36,7 +37,7 @@ GELİŞİM
 
 GİZLİLİK
 • Reklam yok, abonelik yok, hesap açmak gerekmez.
-• Hiçbir kişisel veri toplanmaz; ilerlemen yalnızca telefonunda saklanır, istersen yedek dosyası alırsın.
+• İlerlemen telefonunda saklanır, bize gönderilmez; istersen yedek dosyası alırsın. Takip yazılımı yok.
 • İnternetsiz çalışır. İstersen kişisel çalışma saatine göre hatırlatma bildirimi.
 
 Uygulama 7 yaş ve üzeri için uygundur. Tamamen ücretsizdir: reklam, abonelik ya da uygulama içi satın alma yoktur.

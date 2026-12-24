@@ -47,9 +47,9 @@ Sonra `npm run build` ve `dist/root/` içeriğini `mihenklabs.github.io` deposun
 2. Uygulama oluştur: ad **Tilmiz – Arapça öğren**, varsayılan dil Türkçe, Uygulama, Ücretsiz.
 3. **Mağaza girişi**: kısa ve tam açıklama (`docs/magaza-metinleri.md`), `store/play-icon-512.png`, `store/feature-graphic-1024x500.png`, telefon ekran görüntüleri `store/screenshots/` (5 adet, 1080×1920 = 9:16; emülatörde örnek ilerlemeyle çekildi).
 4. **Uygulama içeriği**:
-   - Gizlilik politikası URL'si: `https://mihenklabs.github.io/tilmiz/privacy.html`
+   - Gizlilik politikası URL'si: `https://tilmiz-arapca.github.io/privacy.html`
    - Reklam: Yok.
-   - Veri güvenliği: Veri toplanmıyor, paylaşılmıyor (ödeme Google tarafından işlenir).
+   - Veri güvenliği: isteğe bağlı “Bize ulaşın” mesajları **toplanır**, paylaşılmaz (Uygulama etkinliği → Kullanıcı tarafından oluşturulan diğer içerikler; 1 Aralık 2026'da böyle beyan edildi). İlerleme geliştiriciye gönderilmez.
    - Hedef kitle: **6–8, 9–12, 13–15, 16–17 ve 18+** → Aileler Politikası. Hazır olanlar: reklam/takip yazılımı yok, veri toplanmıyor, uygunsuz kelimeler gizli, satın almadan önce ebeveyn onayı sorusu, gizlilik politikasında çocuklar bölümü, yazı tipleri uygulama içinde (üçüncü taraf isteği yok).
    - "Uygulamanız çocukların ilgisini çekebilir mi?" → dürüstçe "Evet".
    - İçerik derecelendirmesi: Eğitim; şiddet vb. yok.

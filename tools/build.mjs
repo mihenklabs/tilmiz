@@ -32,7 +32,7 @@ const SITE = cfg.siteUrl || `https://${cfg.githubUser}.github.io/${cfg.repo}/`;
 const appUrl = a => a.url || `https://${cfg.githubUser}.github.io/${a.repo}/`;
 const DIGER_APPS = JSON.stringify(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/root/uygulamalar.json"), "utf8")).filter(a => a.repo !== cfg.repo).map(a => { const url = appUrl(a); return { name: a.name, ar: a.ar, color: a.color, tagline: a.tagline, url, icon: a.icon ? new URL(a.icon, url).href : url + "icons/icon-192.png" }; }));
 const names = s => s.replaceAll("{{DIGER_APPS}}", DIGER_APPS).replaceAll("{{APP_BRAND}}", cfg.name.split(" ")[0]).replaceAll("{{APP_NAME}}", cfg.name).replaceAll("{{APP_SHORT}}", cfg.shortName).replaceAll("{{DEV_NAME}}", cfg.developer)
-  .replaceAll("{{APP_URL}}", SITE).replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
+  .replaceAll("{{APP_URL}}", SITE).replaceAll("{{APP_HOST}}", new URL(SITE).host).replaceAll("{{GITHUB_USER}}", cfg.githubUser).replaceAll("{{REPO}}", cfg.repo).replaceAll("{{PACKAGE_ID}}", cfg.packageId)
   .replaceAll("{{FINGERPRINTS}}", JSON.stringify((cfg.fingerprints || []).map(f => f.sha256)))
   .replaceAll("{{PLAY_BILLING}}", cfg.playBilling ? "1" : "0")
   .replace(/<!--billing-->([\s\S]*?)<!--\/billing-->/g, (m, x) => cfg.playBilling ? x : "")

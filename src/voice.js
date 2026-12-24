@@ -37,25 +37,30 @@ function voiceDrop() { // kaydı bellekten sil, mikrofonu kapat
 async function voiceRecord() {
   if (vp.rec && vp.rec.state === "recording") { vp.rec.stop(); return; }
   voiceDrop();
-  let stream;
+  const me = vp, it = vp.item; let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch (e) { toast(e && e.name === "NotAllowedError" ? "Mikrofon izni verilmedi. Telefon ayarlarından izin verebilirsin." : "Mikrofon açılamadı."); return; }
+  // İzin beklenirken ekrandan çıkıldıysa ya da cümle değiştiyse mikrofonu hemen kapat
+  if (vp !== me || vp.item !== it) { stream.getTracks().forEach(t => t.stop()); return; }
   vp.stream = stream;
   const chunks = [], rec = new MediaRecorder(stream);
   vp.rec = rec; vp.t0 = Date.now();
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = async () => {
-    stream.getTracks().forEach(t => t.stop()); vp.stream = null;
-    clearInterval(vp.tick);
+    stream.getTracks().forEach(t => t.stop()); clearInterval(tick);
+    if (vp !== me || vp.rec !== rec) return; // kayıt sürerken çıkıldı ya da başka cümleye geçildi: kayıt saklanmaz
+    vp.stream = null;
     const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
     vp.url = URL.createObjectURL(blob);
-    vp.peaks = await voicePeaks(blob).catch(() => null);
+    const url = vp.url, peaks = await voicePeaks(blob).catch(() => null);
+    if (vp !== me || vp.url !== url) return;
+    vp.peaks = peaks;
     voicePage();
     voicePlay(); // kaydı hemen bir kez dinlet
   };
   rec.start();
   voiceMeter(stream);
-  vp.tick = setInterval(() => { if (Date.now() - vp.t0 > 10000 && rec.state === "recording") rec.stop(); }, 250); // en fazla 10 sn
+  const t0 = vp.t0, tick = setInterval(() => { if (Date.now() - t0 > 10000 && rec.state === "recording") rec.stop(); }, 250); // en fazla 10 sn
   voicePage();
 }
 

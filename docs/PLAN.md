@@ -36,7 +36,7 @@ Kurallar: şifreler, anahtarlar ve ödemeler kullanıcıda kalır. Hiçbir dosya
 3. Uygulama içeriği beyanları:
    - gizlilik politikası adresi,
    - reklam yok,
-   - veri güvenliği: veri toplanmaz,
+   - veri güvenliği: yalnızca isteğe bağlı “Bize ulaşın” mesajları toplanır, paylaşılmaz,
    - hedef kitle 7+ (Aileler Politikası),
    - içerik derecelendirmesi,
    - hükümet uygulaması değil, finansal özellik yok.

@@ -153,3 +153,13 @@ test("assetlinks: kök sitede Tilmiz'in yanında diğer uygulamaların kayıtlar
     for (const x of JSON.parse(fs.readFileSync(live, "utf8"))) assert.ok(pk(built).includes(x.target.package_name), x.target.package_name);
   }
 });
+
+test("gizlilik sayfası uygulamanın bugünkü davranışını anlatır", () => {
+  const h = fs.readFileSync(path.join(site, "privacy.html"), "utf8"), cfg = JSON.parse(fs.readFileSync(path.join(root, "app.config.json"), "utf8"));
+  assert.doesNotMatch(h, /\{\{|<!--/);
+  assert.ok(h.includes(new URL(cfg.siteUrl).host) && h.includes("mihenklabs.github.io/tilmiz"));
+  // paketlerin indiği adresler sayfada yazan adresle aynı köken olmalı
+  for (const u of [cfg.sesUrl, cfg.hafizUrl, cfg.ceviriUrl]) assert.ok(h.includes(new URL(u).host), u);
+  for (const re of [/Google yedeklemesi açıksa/, /Eski adresten ilerleme getirme/, /her zaman silmez/, /GitHub IP adresini görür/, /yapay zekâyla/, /hâfız okuyuşu/, /cihaz içi tanımayı/, /Google Formlar/]) assert.match(h, re);
+  assert.doesNotMatch(h, /Uygulamayı sildiğinde/);
+});
