@@ -307,6 +307,15 @@ function pick() {
   return { type: "done" };
 }
 const parts = s => s.split(/[,;]/).map(x => x.trim().toLocaleLowerCase("tr")).filter(Boolean);
+// Aynı ya da birbirini kapsayan anlam: doğru cevapla böyle olan kelime yanlış şık olamaz ("yenilmiş" / "ezilmiş, kahrolmuş").
+// Türkçe anlamlardan biri ötekinin bütün kelimelerini içeriyorsa ya da İngilizce karşılıklardan biri ortaksa eş anlamlı sayılır.
+const trKeys = s => String(s || "").toLocaleLowerCase("tr").replace(/\(.*?\)/g, " ").replace(/[âîû]/g, c => ({ "â": "a", "î": "i", "û": "u" })[c]).replace(/[’'‘.!?…]/g, "").split(/[,;/]/).map(x => x.trim().split(/\s+/).filter(Boolean)).filter(x => x.length);
+const enKeys = s => String(s || "").toLowerCase().replace(/\(.*?\)/g, " ").split(/[,;/]/).map(x => x.trim().replace(/^(to|a|an|the)\s+/, "").trim()).filter(x => x.length > 1);
+function sameMean(i, j) {
+  const a = trKeys(W[i][2]), b = trKeys(W[j][2]), sub = (x, y) => x.every(t => y.includes(t));
+  if (a.some(x => b.some(y => sub(x, y) || sub(y, x)))) return true;
+  const e = enKeys(W[j][3]); return enKeys(W[i][3]).some(x => e.includes(x));
+}
 function makeQ(id) {
   const s = S.p[id];
   const canSpeak = !!(arVoice || ttsCap), r = Math.random();
@@ -322,7 +331,7 @@ function makeQ(id) {
     const x = W[j];
     if (tries < 250 && x[4] !== w[4]) continue;
     const ps = parts(x[2]);
-    if (ps.some(p => mine.has(p)) || usedAr.has(bare(x[0]))) continue;
+    if (ps.some(p => mine.has(p)) || usedAr.has(bare(x[0])) || sameMean(id, j)) continue;
     ps.forEach(p => mine.add(p)); usedAr.add(bare(x[0])); out.push(j);
   }
   return { type: "q", id, dir, opts: shuffle([id, ...out]), picked: null };
@@ -517,7 +526,7 @@ function study() {
   if (viewing !== null) return review();
   if (!cur) cur = pick();
   const fresh = !S.welcomed && !Object.keys(S.p).length;
-  let h = header() + (localEmpty() ? recoveryCard() : "") + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (natRestoreOn() ? `<section class="nudge" id="nbCard"><b>💾 Bu telefonda önceki ilerlemen bulundu</b><p>Tarayıcı verisi silinmiş görünüyor; uygulama ${esc(new Date(natBk.t).toLocaleDateString("tr-TR"))} tarihli bir yedek sakladı (${fmt(natBk.n)} kelime). Geri yüklensin mi?</p><div class="row"><button class="btn primary" id="nbYes">Geri yükle</button><button class="btn" id="nbNo">Hayır, baştan başla</button></div></section>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
+  let h = header() + (localEmpty() && !S.nbReset ? recoveryCard() : "") + (drillStar ? `<div class="drillbar"><span>${stars(drillStar, drillStar)} kelimeleri çalışıyorsun · bugün ${fmt(drillLeft())} kelime kaldı</span><button class="linkbtn" id="drillEnd">Bitir</button></div>` : more && cur && cur.type !== "done" ? `<div class="drillbar"><span>Ek tekrar · bugün ${fmt(leftToday())} kelime kaldı</span><button class="linkbtn" id="moreEnd">Tekrarı bitir</button></div>` : "") + (natRestoreOn() ? `<section class="nudge" id="nbCard"><b>💾 Bu telefonda önceki ilerlemen bulundu</b><p>Tarayıcı verisi silinmiş görünüyor; uygulama ${esc(new Date(natBk.t).toLocaleDateString("tr-TR"))} tarihli bir yedek sakladı (${fmt(natBk.n)} kelime). Geri yüklensin mi?</p><div class="row"><button class="btn primary" id="nbYes">Geri yükle</button><button class="btn" id="nbNo">Hayır, baştan başla</button></div></section>` : "") + (fresh ? `<section class="welcome"><b>Hoş geldin!</b><p>Her gün birkaç yeni kelime öğrenirsin; bilemediklerin sık, bildiklerin seyrek sorulur. Elifbâ ve dil bilgisi Dersler sekmesinde; ayet-hadis, diyalog ve diğer alıştırmalar Pratik sekmesinde; gelişimin ve kelime listen Gelişim sekmesinde.</p><p>Arap harflerini henüz okuyamıyorsan önce Elifbâ bölümünden başla. Biraz Arapça biliyorsan seviye tespit sınavıyla uygun yerden başlayabilirsin.</p><div class="row"><button class="btn" id="wAlf">Harfleri öğren</button><button class="btn" id="wTest">Seviye sınavı</button></div><div class="row"><button class="btn primary" id="wStart">Kelimelerle başla</button></div></section>` : (drill ? "" : planCard() + nudgeCard() + unlockCard())) + (prevIdx() >= 0 ? `<div class="backrow"><button class="linkbtn" id="back">← Önceki kart</button></div>` : "");
   if (cur.type === "intro") {
     const w = W[cur.id];
     h += `<section class="tile card">
@@ -980,7 +989,8 @@ function settings() {
   holdButton($("#reset"), 2000, () => {
     const keep = { set: S.set, cm: S.cm, flag: S.flag, tour: S.tour };
     try { localStorage.setItem(migrationDone, "reset"); } catch {}
-    S = normalize(Object.assign(DEF(), keep, { welcomed: 1 })); cur = null; recent = []; hist.length = 0; save(); applyTheme();
+    S = normalize(Object.assign(DEF(), keep, { welcomed: 1, nbReset: 1 })); natBk = null; cur = null; recent = []; hist.length = 0; save(); applyTheme();
+    try { natBackup(true, true); } catch (e) {} // telefondaki eski yedek de boşalır
     if (confirm("İlerlemen sıfırlandı. Şimdi seviye tespit sınavına girmek ister misin? (İstemezsen en baştan başlarsın.)")) { gv = { mode: "test", from: "ayarlar" }; pt = null; settings(); }
     else { toast("İlerleme sıfırlandı."); location.hash = "#calis"; }
   });
@@ -1769,7 +1779,10 @@ function triQ() {
   const show = (j, l, big) => l === "ar" ? (big ? `<div class="big ar" lang="ar">${vz(W[j][0], j)}</div>` : arS(vz(W[j][0], j))) : (big ? `<div class="trbig">${esc(l === "tr" ? trS(j) : enS(j))}</div>` : esc(l === "tr" ? trS(j) : enS(j)));
   const key = j => to === "ar" ? bare(W[j][0]) : (to === "tr" ? trS(j) : enS(j)).toLowerCase();
   const near = pool.length >= 8 ? pool : pool.concat(Object.keys(S.p).map(Number));
-  const wr = shuffle(near).filter(j => j !== i && key(j) !== key(i)).slice(0, 8).map(j => ({ k: key(j), h: show(j, to) }));
+  const fit = j => j !== i && !OFF(j) && key(j) !== key(i) && enS(j) && trS(j) && !sameMean(i, j);
+  let wrs = shuffle(near).filter(fit); // az kelime öğrenilmişse şıklar yakındaki kelimelerle tamamlanır
+  for (let j = Math.max(0, i - 60); wrs.length < 6 && j < N; j++) if (!wrs.includes(j) && fit(j)) wrs.push(j);
+  const wr = wrs.slice(0, 8).map(j => ({ k: key(j), h: show(j, to) }));
   return { badge: lab[from] + " → " + lab[to], prompt: show(i, from, true), sayFirst: from === "ar" ? W[i][0] : null, opts: opts4({ k: key(i), h: show(i, to) }, wr),
     fb: `${arS(W[i][0])} · ${esc(trS(i))} · <i>${esc(enS(i))}</i>`, say: W[i][0] };
 }
@@ -2083,7 +2096,7 @@ function ptVocabQ(b) {
   let i; for (let t = 0; t < 50; t++) { i = ORDER[a + Math.floor(Math.random() * (hi - a))]; if (!OFF(i) && !pt.seen.includes(i) && firstM(i)) break; }
   pt.seen.push(i);
   const used = new Set([firstM(i)]), opts = [i];
-  for (let t = 0; t < 80 && opts.length < 4; t++) { const j = ORDER[a + Math.floor(Math.random() * (hi - a))]; if (used.has(firstM(j)) || OFF(j) || !firstM(j)) continue; used.add(firstM(j)); opts.push(j); }
+  for (let t = 0; t < 80 && opts.length < 4; t++) { const j = ORDER[a + Math.floor(Math.random() * (hi - a))]; if (used.has(firstM(j)) || OFF(j) || !firstM(j) || sameMean(i, j)) continue; used.add(firstM(j)); opts.push(j); }
   return { i, opts: shuffle(opts) };
 }
 function ptExit() { const f = gv.from; gv = { mode: "main" }; if (!S.tour) { location.hash = "#calis"; return; } if (f === "ayarlar") { if (view === "ayarlar") settings(); else location.hash = "#ayarlar"; } else if (view === "gelisim") growth(); else location.hash = "#gelisim"; }

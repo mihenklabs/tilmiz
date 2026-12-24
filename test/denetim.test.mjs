@@ -125,3 +125,75 @@ test("Yinelenen kart (1962 = 481 بَقِيَ): gizli, ilerlemesi asıl karta ak
   assert.equal(JSON.parse(b.ev("JSON.stringify(S.p[481])"))[0], 7, "asıl kart daha ileriyse korunur");
   b.close();
 });
+
+// Sahte Android köprüsü: gönderilen yedekleri toplar
+const bridge = `window.__sent = []; natPort = { postMessage: m => window.__sent.push(m) }; natCaps = { type: "caps", backup: 1 };`;
+const sentBackups = a => JSON.parse(a.ev("JSON.stringify(window.__sent)")).map(m => JSON.parse(m)).filter(m => m.type === "tilmiz-backup");
+const plain = d => { assert.ok(d.startsWith("j:"), "jsdom'da sıkıştırma yok"); return JSON.parse(d.slice(2)).data; };
+const hide = a => { Object.defineProperty(a.document, "visibilityState", { value: "hidden", configurable: true }); a.document.dispatchEvent(new a.window.Event("visibilitychange")); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+test("Sıfırlama Android yedeğini de boşaltır; yeniden açılışta eski ilerleme önerilmez", async () => {
+  const a = openApp({ state: due(), hash: "ayarlar" });
+  a.window.confirm = () => false;
+  a.ev(bridge + "natBackup(true)"); // eski kayıt yola çıkmışken sıfırlansa da sonra üstüne yazmamalı
+  a.ev(`natBk = { t: 1, data: { v: 1, p: { 1: [5, 0] } }, n: 1 }`);
+  a.$("#reset").dispatchEvent(new a.window.MouseEvent("pointerdown", { bubbles: true }));
+  await wait(2300);
+  const last = sentBackups(a).at(-1);
+  assert.equal(Object.keys(plain(last.data).p).length, 0, "telefondaki yedek boş kalmalı");
+  assert.equal(a.$("#nbCard"), null);
+  const saved = JSON.parse(a.window.localStorage.getItem("elifba-kelime-v1"));
+  a.close();
+  // yeniden aç: uygulama boş yedeği gönderir, öneri çıkmaz
+  const b = openApp({ state: saved, hash: "calis" });
+  b.ev(bridge + `natBackupMsg(${JSON.stringify({ type: "backup", t: 2, data: last.data })})`); await wait(40);
+  assert.equal(b.$("#nbCard"), null); assert.equal(b.$("#findOld"), null);
+  assert.deepEqual(b.errors, []);
+  b.close();
+});
+
+test("Köprü kapalıyken sıfırlanırsa eski yedek önerilmez, boş kayıt ilk bağlantıda gönderilir", async () => {
+  const a = openApp({ state: { v: 1, welcomed: 1, tour: 1, nbReset: 1 }, hash: "calis" });
+  const port = { postMessage: m => a.window.__sent.push(m) };
+  a.window.__sent = []; a.window.__port = port;
+  const e = new a.window.MessageEvent("message", { origin: "android-app://io.github.mihenklabs.tilmiz" });
+  Object.defineProperty(e, "ports", { value: [port] }); a.window.dispatchEvent(e);
+  port.onmessage({ data: JSON.stringify({ type: "caps", backup: 1 }) });
+  port.onmessage({ data: JSON.stringify({ type: "backup", t: 1, data: "j:" + JSON.stringify({ app: "elifba-kelime", data: { v: 1, p: { 5: [4, 0] } } }) }) });
+  await wait(40);
+  assert.equal(a.$("#nbCard"), null);
+  assert.equal(Object.keys(plain(sentBackups(a).at(-1).data).p).length, 0);
+  assert.equal(a.ev("Object.keys(S.p).length"), 0);
+  a.close();
+});
+
+test("Yedek gelmeden sayfa gizlenirse boş kayıt telefondaki yedeğin üstüne yazılmaz; çalışınca yedek yine yazılır", async () => {
+  const a = openApp({ hash: "calis" });
+  a.ev(bridge); hide(a); a.ev("save()"); await wait(40);
+  assert.equal(sentBackups(a).length, 0);
+  a.ev("S.p[3] = [2, 0, 1, 0, 0]"); hide(a); await wait(40);
+  assert.equal(Object.keys(plain(sentBackups(a).at(-1).data).p).length, 1);
+  a.close();
+});
+
+test("Şıklar: doğru cevapla aynı ya da onu kapsayan anlamlı kelime yanlış şık olmaz (uygulamadaki kuraldan bağımsız denetim)", () => {
+  // Elle yazılmış, uygulamanın kuralına dayanmayan eş anlamlı çiftler
+  const PAIRS = [["yenilmiş", "kahrolmuş, ezilmiş"], ["bozguna uğrama", "yenilgi"], ["etmen, çarpan, faktör", "unsur"], ["ulusal", "yerel, yerli"]];
+  const a = openApp({ state: due(), hash: "calis" });
+  const idx = tr => a.ev(`W.map((w, i) => w[2] === ${JSON.stringify(tr)} ? i : -1).filter(i => i >= 0)`);
+  let checked = 0;
+  for (const [x, y] of PAIRS) for (const i of idx(x)) for (const j of idx(y)) { checked++; assert.equal(a.ev(`sameMean(${i}, ${j})`), true, x + " / " + y); }
+  assert.ok(checked >= 3, "örnek çiftler sözlükte bulunamadı: " + checked);
+  assert.equal(a.ev(`sameMean(W.findIndex(w => w[2] === "kitap"), W.findIndex(w => w[2] === "kalem"))`), false);
+  // Her kelime için soru üret: 4 şık, hiçbirinin herhangi bir anlamı doğru cevabın bir anlamıyla aynı değil
+  const bad = JSON.parse(a.ev(`(() => {
+    const flat = s => s.toLocaleLowerCase("tr").replace(/\\([^)]*\\)/g, "").split(/[,;]/).map(x => x.trim()).filter(Boolean), bad = [];
+    const chk = (i, opts) => { if (opts.length !== 4) bad.push(["şık sayısı", i, opts.length]); const m = flat(W[i][2]); for (const j of opts) if (j !== i && flat(W[j][2]).some(x => m.includes(x))) bad.push([W[i][2], W[j][2]]); };
+    for (let i = 0; i < N; i++) { if (OFF(i)) continue; S.p[i] = S.p[i] || [3, 0, 0, 0, 0]; chk(i, makeQ(i).opts); }
+    for (let k = 0; k < 400; k++) { pt = { seen: [] }; const q = ptVocabQ(k % BANDS.length); chk(q.i, q.opts); }
+    return JSON.stringify(bad.slice(0, 5));
+  })()`));
+  assert.deepEqual(bad, []);
+  a.close();
+});

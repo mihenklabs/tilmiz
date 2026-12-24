@@ -202,7 +202,7 @@ function widgetData(now = Date.now()) {
 // Android yedeği (Play/TWA): kaydın sıkıştırılmış kopyası uygulamanın kendi deposunda (SharedPreferences) tutulur; paket adına
 // bağlıdır, web kökeninden bağımsızdır. Tarayıcı verisi silinse ya da site başka bir adrese taşınsa da kalır. Yerel uygulama
 // açılışta {"type":"backup","t":…,"data":…} gönderir; yerel kayıt boşsa Çalış ekranında geri yükleme önerilir.
-let natBk = null, natBkAt = 0, natBkBusy = false;
+let natBk = null, natBkAt = 0, natBkBusy = false, natBkGen = 0;
 // O7: izin kapalıysa nereden açılacağı (Android uygulaması mı, tarayıcı mı)
 const notifPath = () => (typeof isPlay === "function" && isPlay()) || natPort
   ? "Bildirim izni kapalı. Telefonun Ayarlar → Uygulamalar → {{APP_NAME}} → Bildirimler bölümünden açabilirsin."
@@ -222,17 +222,22 @@ async function gzUnpack(s) {
 }
 const backupJSON = () => JSON.stringify({ app: "elifba-kelime", v: 1, date: dayStr(), data: S });
 const localEmpty = () => !Object.keys(S.p).length && !Object.keys(S.log || {}).length;
-function natBackup(force) {
-  if (!natPort || !natCaps.backup || natBkBusy || localEmpty()) return;
+// Yerel kayıt boşken yedeğe yazılmaz (yedek henüz gelmeden sayfa gizlenirse boş kayıt eski ilerlemeyi silerdi); boş kaydı
+// yalnızca bilerek sıfırlama (reset) gönderir. S.nbReset: sıfırlandı; köprü o an kapalıysa bir sonraki açılışta gönderilir.
+// natBkGen: sıfırlamadan önce sıkıştırılmaya başlanmış eski kayıt sonradan gidip boş kaydın üstüne yazmasın.
+function natBackup(force, reset) {
+  if (!natPort || !natCaps.backup || (localEmpty() && !reset)) return;
+  if (natBkBusy && !reset) return;
   if (!force && Date.now() - natBkAt < 60000) return; // en çok dakikada bir
-  natBkAt = Date.now(); natBkBusy = true;
-  gzPack(backupJSON()).then(data => { try { natPort.postMessage(JSON.stringify({ type: "tilmiz-backup", data })); } catch (e) {} }, () => {}).finally(() => { natBkBusy = false; });
+  natBkAt = Date.now(); natBkBusy = true; const gen = ++natBkGen;
+  gzPack(backupJSON()).then(data => { if (gen === natBkGen) try { natPort.postMessage(JSON.stringify({ type: "tilmiz-backup", data })); } catch (e) {} }, () => {}).finally(() => { if (gen === natBkGen) natBkBusy = false; });
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") try { natBackup(true); } catch (e) {} });
 function natBackupMsg(d) {
   if (!d || d.type !== "backup" || !d.data) return false;
   gzUnpack(String(d.data)).then(txt => {
     const o = JSON.parse(txt), data = o && o.data;
+    if (S.nbReset && localEmpty()) return; // bilerek sıfırlandı: eski yedek önerilmez
     if (o.app !== "elifba-kelime" || !data || typeof data.p !== "object" || !Object.keys(data.p).length) return;
     natBk = { t: +d.t || Date.now(), data, n: Object.keys(data.p).length };
     // Yeni kökende ilk açılış (hiç yerel kayıt yok): sormadan geri yükle (organizasyon taşıması, 19 Aralık)
@@ -250,7 +255,7 @@ window.addEventListener("message", e => {
   natPort = e.ports[0];
   natPort.onmessage = m => {
     if (m.data === "tilmiz-native-hello") { sendPlan(); if (view === "ayarlar") render(); return; }
-    try { const d = JSON.parse(m.data); if (d.type === "shown") remShown(d.tag, d.at); else if (!natBackupMsg(d)) { natCapsMsg(d); if (d.type === "caps") natBackup(true); } } catch (x) {}
+    try { const d = JSON.parse(m.data); if (d.type === "shown") remShown(d.tag, d.at); else if (!natBackupMsg(d)) { natCapsMsg(d); if (d.type === "caps") natBackup(true, !!S.nbReset && localEmpty()); } } catch (x) {}
   };
   sendPlan();
   if (view === "ayarlar") render();
