@@ -183,11 +183,11 @@ export function buildRoot(out = r("dist/root")) {
   const home = `https://${cfg.githubUser}.github.io/`, app = SITE;
   const FAQ = [
     [`${cfg.name} gerçekten ücretsiz mi?`, "Evet. Reklam, abonelik ya da kilitli içerik yok; bütün bölümler herkese açık."],
-    ["Hesap açmam gerekiyor mu?", "Hayır. İlerlemen yalnızca kendi cihazında saklanır. Telefon değiştirirken Ayarlar’dan yedek dosyası alıp yeni cihazda geri yükleyebilirsin."],
+    ["Hesap açmam gerekiyor mu?", "Hayır. İlerlemen cihazında saklanır, bize gönderilmez. Telefon değiştirirken Ayarlar’dan yedek dosyası alıp yeni cihazda geri yükleyebilirsin."],
     ["Arap harflerini hiç bilmiyorum, kullanabilir miyim?", "Evet. Pratik bölümündeki Elifbâ kısmı harfleri, harekeleri ve okumayı adım adım öğretir; kelimelerin okunuşu Latin harfleriyle de yazılıdır."],
     ["Kur’an Arapçası mı, günlük Arapça mı?", "İkisi de. Kelimeler sık kullanılandan seyreğe sıralı; günlük dil, klasik Arapça ve Kur’an’da geçen kelimeler bir arada. Gelişim ekranı Kur’an’ın ve film altyazılarının ne kadarını anladığını gösterir."],
     ["Mealler ve hadis çevirileri nereden alındı?", "Ayet mealleri QuranEnc.com’daki Rowwad Tercüme Merkezi Türkçe mealinden, hadis çevirileri HadeethEnc.com’dan değiştirilmeden alındı ve kaynağı her metinde belirtildi."],
-    ["Çocuklar kullanabilir mi?", "Uygulama 7 yaş ve üzeri için uygundur: kişisel veri toplamaz, reklam göstermez, çocuklara uygun olmayan kelimeler gösterilmez."],
+    ["Çocuklar kullanabilir mi?", "Uygulama 7 yaş ve üzeri için uygundur: reklam göstermez, takip yazılımı içermez, çocuklara uygun olmayan kelimeler gösterilmez."],
     ["İnternetsiz çalışır mı?", "Evet. Bir kez açıldıktan sonra internet olmadan da kullanılabilir."],
   ];
   const faqHtml = FAQ.map(([q, a]) => `<details class="q"><summary>${q}</summary><p>${a}</p></details>`).join("\n      ");
@@ -223,7 +223,7 @@ export function buildRoot(out = r("dist/root")) {
         <h1><span class="ar" lang="ar" dir="rtl">${a.ar}</span>${esc(a.name)}</h1>
         <p class="lead">${esc(a.tagline)}</p>
         <div class="btns"><a class="btn primary" href="${url}">Tarayıcıda hemen başla</a><a class="btn" href="/">Diğer uygulamalar</a></div>
-        <ul class="tags"><li>Reklam yok</li><li>Abonelik yok</li><li>Veri toplanmaz</li><li>Açık kaynak</li></ul>
+        <ul class="tags"><li>Reklam yok</li><li>Abonelik yok</li><li>Takip yok</li><li>Açık kaynak</li></ul>
       </div>
     </div>
     <section><h2>Neler var?</h2><div class="grid">${a.features.map(([t, d]) => `<div class="card"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join("")}</div></section>
